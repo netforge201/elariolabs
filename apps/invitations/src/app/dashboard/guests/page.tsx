@@ -133,6 +133,7 @@ export default async function GuestsPage() {
           <p>{t.description}</p>
         </div>
         <Link href="#add-guest" className="elario-button-dark">{t.manage} <ArrowUpRightIcon className="w-3.5 h-3.5 inline-block" /></Link>
+        <Link href="/dashboard/guests/wishes" className="elario-button-dark">{locale === 'ru' ? 'Пожелания гостей' : locale === 'en' ? 'Guest wishes' : 'Qonaqların arzuları'}</Link>
       </div>
 
       <section className="guests-summary">
