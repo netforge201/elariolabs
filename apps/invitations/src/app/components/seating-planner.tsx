@@ -1835,7 +1835,38 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                     </div>
                   ))}
                 </div>
-              ) : (
+              ) : null}
+              {selectedTableGuests.length > 0 && (() => {
+                const L = locale === 'ru'
+                  ? { move: 'Пересадить всех за стол:', pick: 'Выберите стол', go: 'Пересадить', free: 'своб.', full: 'За выбранным столом не хватает свободных мест.' }
+                  : locale === 'az'
+                    ? { move: 'Hamısını başqa masaya köçür:', pick: 'Masa seçin', go: 'Köçür', free: 'boş', full: 'Seçilmiş masada kifayət qədər boş yer yoxdur.' }
+                    : { move: 'Move everyone to table:', pick: 'Choose a table', go: 'Move', free: 'free', full: 'Not enough free seats at that table.' };
+                const freeSeats = (table: typeof selectedObject) => Array.from({ length: table.capacity ?? 8 }, (_, i) => `${table.id}-seat-${i}`)
+                  .filter(id => !plan.assignments.some(a => a.seatId === id));
+                const others = plan.objects.filter(o => isTable(o) && o.id !== selectedObject.id);
+                return (
+                  <form className="sp-move-all" onSubmit={event => {
+                    event.preventDefault();
+                    const targetId = new FormData(event.currentTarget).get('target');
+                    const target = others.find(o => o.id === targetId);
+                    if (!target) return;
+                    const free = freeSeats(target);
+                    if (free.length < selectedTableGuests.length) { alert(L.full); return; }
+                    const moving = new Map(selectedTableGuests.map((item, i) => [item.seatId, free[i]]));
+                    updatePlan({ ...plan, assignments: plan.assignments.map(a => moving.has(a.seatId) ? { ...a, seatId: moving.get(a.seatId)! } : a) });
+                    setSelectedSeat(null);
+                  }} style={{ display: 'grid', gap: 6, marginTop: 12 }}>
+                    <span className="sp-panel-label">{L.move}</span>
+                    <select name="target" defaultValue="" required>
+                      <option value="" disabled>{L.pick}</option>
+                      {others.map(o => <option key={o.id} value={o.id}>{o.name} · {freeSeats(o).length} {L.free}</option>)}
+                    </select>
+                    <button type="submit" className="sp-primary">{L.go}</button>
+                  </form>
+                );
+              })()}
+              {selectedTableGuests.length ? null : (
                 <p className="sp-muted">
                   {locale === 'ru' ? 'За этим столом пока никого нет.' : locale === 'az' ? 'Bu masada hələ qonaq yoxdur.' : 'No guests assigned to this table yet.'}
                 </p>
