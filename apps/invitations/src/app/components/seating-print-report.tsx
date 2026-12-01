@@ -179,6 +179,21 @@ export default function SeatingPrintReport({
     const wb = new ExcelJS.Workbook();
     const thin = { style: 'thin' as const }, med = { style: 'medium' as const };
     const bold = { bold: true, size: 12 };
+    // Side colours (fill): groom = light blue, bride = light green.
+    const sideFill = (g: PrintGuest) => {
+      const side = plan.guestProfiles[g.id]?.side;
+      const argb = side === 'groom' ? 'FFCFE6FA' : side === 'bride' ? 'FFD5EFD3' : null;
+      return argb ? { type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb } } : undefined;
+    };
+    const legend = (ws: import('exceljs').Worksheet, col: number) => {
+      const r = ws.rowCount + 2;
+      ([['FFCFE6FA', X.groom], ['FFD5EFD3', X.bride]] as const).forEach(([argb, label], i) => {
+        const c = ws.getCell(r + i, col);
+        c.value = label; c.font = bold;
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+        c.border = { top: thin, bottom: thin, left: thin, right: thin };
+      });
+    };
     const answer = (g: PrintGuest) => !g.rsvpEnabled ? '' : g.rsvpStatus === 'yes' ? `✓ ${g.rsvpGuests ?? 1}` : g.rsvpStatus === 'no' ? '✗' : '…';
     const setup = (ws: import('exceljs').Worksheet) => {
       ws.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: .4, right: .4, top: .5, bottom: .5, header: .2, footer: .2 } };
@@ -224,12 +239,15 @@ export default function SeatingPrintReport({
               c.font = k === 2 ? { size: 12 } : bold;
               c.alignment = k === 0 ? { horizontal: 'right', vertical: 'middle' } : k === 1 ? { horizontal: 'center', vertical: 'middle', textRotation: 'vertical', wrapText: true } : { vertical: 'middle', horizontal: k === 3 ? 'center' : 'left' };
               c.border = { left: k === 0 ? med : thin, right: k === width - 1 ? med : thin, top: r === top ? med : thin, bottom: r === bottom ? med : thin };
+              const fill = k >= 2 ? sideFill(row.guest) : undefined;
+              if (fill) c.fill = fill;
             });
             r++;
           });
           if (rows.length > 1) ws.mergeCells(top, col + 1, bottom, col + 1);
         }
       });
+      legend(ws, 3);
       setup(ws);
     }
 
@@ -251,8 +269,11 @@ export default function SeatingPrintReport({
           const last = i === list.length - 1;
           a.border = { left: med, right: thin, top: thin, bottom: last ? med : thin };
           b.border = { left: thin, right: med, top: thin, bottom: last ? med : thin };
+          const fill = sideFill(g);
+          if (fill) b.fill = fill;
         });
       });
+      legend(ws, 2);
       setup(ws);
     }
 
@@ -267,7 +288,10 @@ export default function SeatingPrintReport({
         a.value = i + 1; b.value = shown(g); a.font = bold; b.font = { size: 12 };
         a.border = { left: med, right: thin, top: thin, bottom: last ? med : thin };
         b.border = { left: thin, right: med, top: thin, bottom: last ? med : thin };
+        const fill = sideFill(g);
+        if (fill) b.fill = fill;
       });
+      legend(ws, 2);
       setup(ws);
     }
 
@@ -750,7 +774,7 @@ function tableNo(name: string) {
 }
 
 const XW = {
-  az: { format: 'Format', download: 'Excel yüklə', rsvp: 'Cavab', byTables: 'Masalar üzrə', byTablesHead: 'MASALAR ÜZRƏ', table: 'MASA', alpha: 'Əlifba ilə', alphaHead: 'ƏLİFBA İLƏ', unseated: 'Yersiz', summary: 'Xülasə', totalSeats: 'Ümumi yer', freeSeats: 'Boş yer' },
-  ru: { format: 'Формат', download: 'Скачать Excel', rsvp: 'Ответ', byTables: 'По столам', byTablesHead: 'ПО СТОЛАМ', table: 'СТОЛ', alpha: 'По алфавиту', alphaHead: 'ПО АЛФАВИТУ', unseated: 'Без места', summary: 'Сводка', totalSeats: 'Всего мест', freeSeats: 'Свободно мест' },
-  en: { format: 'Format', download: 'Download Excel', rsvp: 'RSVP', byTables: 'By table', byTablesHead: 'BY TABLE', table: 'TABLE', alpha: 'A–Z', alphaHead: 'A–Z', unseated: 'No seat', summary: 'Summary', totalSeats: 'Total seats', freeSeats: 'Free seats' },
+  az: { format: 'Format', download: 'Excel yüklə', rsvp: 'Cavab', groom: 'Bəy tərəfi', bride: 'Gəlin tərəfi', byTables: 'Masalar üzrə', byTablesHead: 'MASALAR ÜZRƏ', table: 'MASA', alpha: 'Əlifba ilə', alphaHead: 'ƏLİFBA İLƏ', unseated: 'Yersiz', summary: 'Xülasə', totalSeats: 'Ümumi yer', freeSeats: 'Boş yer' },
+  ru: { format: 'Формат', download: 'Скачать Excel', rsvp: 'Ответ', groom: 'Сторона жениха', bride: 'Сторона невесты', byTables: 'По столам', byTablesHead: 'ПО СТОЛАМ', table: 'СТОЛ', alpha: 'По алфавиту', alphaHead: 'ПО АЛФАВИТУ', unseated: 'Без места', summary: 'Сводка', totalSeats: 'Всего мест', freeSeats: 'Свободно мест' },
+  en: { format: 'Format', download: 'Download Excel', rsvp: 'RSVP', groom: "Groom's side", bride: "Bride's side", byTables: 'By table', byTablesHead: 'BY TABLE', table: 'TABLE', alpha: 'A–Z', alphaHead: 'A–Z', unseated: 'No seat', summary: 'Summary', totalSeats: 'Total seats', freeSeats: 'Free seats' },
 };

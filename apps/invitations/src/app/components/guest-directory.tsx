@@ -266,31 +266,44 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
               const withName = (g: DirectoryGuest) => g.companion === 'wife' ? H.wife : g.companion === 'spouse' ? H.spouse : g.withFamily ? H.fam : H.one;
               const order = [...groupOptions.map(o => o.id), ''];
               const known = new Set(groupOptions.map(o => o.id));
-              const XLSX = await import('xlsx');
-              const aoa: (string | number)[][] = [[H.n, H.name, H.link, H.side, H.group, H.with]];
-              const headerRows: number[] = [];
-              const links: [number, string][] = [];
+              const ExcelJS = (await import('exceljs')).default;
+              const wb = new ExcelJS.Workbook();
+              const ws = wb.addWorksheet('Dəvətnamələr');
+              ws.columns = [5, 28, 52, 12, 20, 18].map(width => ({ width }));
+              const thin = { style: 'thin' as const };
+              const box = { top: thin, bottom: thin, left: thin, right: thin };
+              const FILL = { groom: 'FFCFE6FA', bride: 'FFD5EFD3' } as const;
+              const head = ws.addRow([H.n, H.name, H.link, H.side, H.group, H.with]);
+              head.eachCell(c => { c.font = { bold: true }; c.border = box; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDEDED' } }; });
+              ws.views = [{ state: 'frozen', ySplit: 1 }];
               let n = 0;
               for (const gid of order) {
                 const list = rows.filter(g => (g.group && known.has(g.group) ? g.group : '') === gid)
                   .sort((a, b) => a.name.localeCompare(b.name));
                 if (!list.length) continue;
                 const gname = gid ? groupOptions.find(o => o.id === gid)!.name : (fl?.noGroup ?? '—');
-                if (aoa.length > 1) aoa.push([]);
-                headerRows.push(aoa.length);
-                aoa.push([`${gname} — ${list.length} ${H.guests}`]);
+                if (n > 0) ws.addRow([]);
+                const gr = ws.addRow([`${gname} — ${list.length} ${H.guests}`]);
+                ws.mergeCells(gr.number, 1, gr.number, 6);
+                gr.getCell(1).font = { bold: true, size: 12 };
+                gr.getCell(1).border = box;
                 for (const g of list) {
-                  links.push([aoa.length, urlFor(g.slug)]);
-                  aoa.push([++n, g.name, urlFor(g.slug), sideName(g), gname, withName(g)]);
+                  const url = urlFor(g.slug);
+                  const row = ws.addRow([++n, g.name, { text: url, hyperlink: url }, sideName(g), gname, withName(g)]);
+                  const argb = g.side === 'groom' ? FILL.groom : g.side === 'bride' ? FILL.bride : null;
+                  row.eachCell({ includeEmpty: true }, c => {
+                    c.border = box;
+                    if (argb) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+                  });
+                  row.getCell(3).font = { color: { argb: 'FF1155CC' }, underline: true };
                 }
               }
-              const ws = XLSX.utils.aoa_to_sheet(aoa);
-              ws['!cols'] = [{ wch: 5 }, { wch: 28 }, { wch: 52 }, { wch: 12 }, { wch: 20 }, { wch: 18 }];
-              ws['!merges'] = headerRows.map(r => ({ s: { r, c: 0 }, e: { r, c: 5 } }));
-              for (const [r, url] of links) { const c = ws[XLSX.utils.encode_cell({ r, c: 2 })]; if (c) c.l = { Target: url }; }
-              const wb = XLSX.utils.book_new();
-              XLSX.utils.book_append_sheet(wb, ws, 'Dəvətnamələr');
-              XLSX.writeFile(wb, `${side}-invitations.xlsx`);
+              const buffer = await wb.xlsx.writeBuffer();
+              const link = document.createElement('a');
+              link.href = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+              link.download = `${side}-invitations.xlsx`;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(link.href), 1000);
             }}>{exportLabels[side]}</button>
           ))}
         </div>
