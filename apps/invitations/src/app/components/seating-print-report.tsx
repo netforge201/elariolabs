@@ -315,6 +315,7 @@ export default function SeatingPrintReport({
     }
 
     if (!wb.worksheets.length) return;
+    wb.eachSheet(sheet => sheet.eachRow({ includeEmpty: true }, row => row.eachCell({ includeEmpty: true }, c => { c.font = { ...c.font, name: 'Arial' }; })));
     const buffer = await wb.xlsx.writeBuffer();
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));

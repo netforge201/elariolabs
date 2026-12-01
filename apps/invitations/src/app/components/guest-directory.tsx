@@ -298,7 +298,8 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
                   row.getCell(3).font = { color: { argb: 'FF1155CC' }, underline: true };
                 }
               }
-              const buffer = await wb.xlsx.writeBuffer();
+              wb.eachSheet(sheet => sheet.eachRow({ includeEmpty: true }, row => row.eachCell({ includeEmpty: true }, c => { c.font = { ...c.font, name: 'Arial' }; })));
+    const buffer = await wb.xlsx.writeBuffer();
               const link = document.createElement('a');
               link.href = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
               link.download = `${side}-invitations.xlsx`;
