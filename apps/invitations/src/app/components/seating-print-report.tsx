@@ -96,7 +96,7 @@ export default function SeatingPrintReport({
   }, [options]);
 
   const [format, setFormat] = useState<'pdf' | 'xlsx'>('pdf');
-  const XLSX_SECTIONS: PrintSection[] = ['summary', 'tables', 'index', 'unseated'];
+  const XLSX_SECTIONS: PrintSection[] = ['tables', 'index', 'unseated', 'summary'];
   const has = (section: PrintSection) => options.sections.includes(section);
   const shown = (guest: PrintGuest) => (options.names === 'invite' ? guest.inviteName?.trim() || guest.name : guest.name);
 
@@ -175,54 +175,130 @@ export default function SeatingPrintReport({
 
   async function exportXlsx() {
     const X = XW[locale];
-    const XLSX = await import('xlsx');
-    const wb = XLSX.utils.book_new();
-    const answer = (g: PrintGuest) => !g.rsvpEnabled ? X.off : g.rsvpStatus === 'yes' ? `${X.yes} (${g.rsvpGuests ?? 1})` : g.rsvpStatus === 'no' ? X.no : X.waiting;
-    const rsvpCol = showRsvp;
-    const add = (name: string, aoa: (string | number)[][], cols: number[], merges: number[] = [], filter = true) => {
-      const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!cols'] = cols.map(wch => ({ wch }));
-      ws['!merges'] = merges.map(r => ({ s: { r, c: 0 }, e: { r, c: cols.length - 1 } }));
-      if (filter && aoa.length > 1) ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: cols.length - 1 } }) };
-      XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    const thin = { style: 'thin' as const }, med = { style: 'medium' as const };
+    const bold = { bold: true, size: 12 };
+    const answer = (g: PrintGuest) => !g.rsvpEnabled ? '' : g.rsvpStatus === 'yes' ? `✓ ${g.rsvpGuests ?? 1}` : g.rsvpStatus === 'no' ? '✗' : '…';
+    const setup = (ws: import('exceljs').Worksheet) => {
+      ws.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: .4, right: .4, top: .5, bottom: .5, header: .2, footer: .2 } };
+      ws.views = [{ state: 'frozen', ySplit: 1 }];
     };
-    if (has('summary')) {
-      const rows: (string | number)[][] = [[couple], [eventLine], [], [X.metric, X.value],
-        [w.invitations, guests.length], [w.seated, data.seated.length], [w.notSeated, data.unseated.length],
-        [w.tablesCount, data.tables.length], [X.totalSeats, data.totalSeats], [X.freeSeats, data.totalSeats - data.seated.length]];
-      if (data.rsvp.any) rows.push([], [X.rsvp], [w.coming, `${data.rsvp.yesPeople} ${w.people} (${data.rsvp.yesInvites})`], [w.declined, data.rsvp.no], [w.pending, data.rsvp.pending], [w.rsvpOff, data.rsvp.off]);
-      add(w.sections.summary, rows, [32, 30], [], false);
-    }
+    // Split a list into two halves that sit side by side (like the paper template).
+    const halves = <T,>(items: T[], size: (t: T) => number) => {
+      const total = items.reduce((n, t) => n + size(t), 0);
+      let acc = 0, cut = items.length;
+      for (let i = 0; i < items.length; i++) { if (acc >= total / 2) { cut = i; break; } acc += size(items[i]); }
+      return [items.slice(0, cut), items.slice(cut)];
+    };
+    const head = (ws: import('exceljs').Worksheet, col: number, labels: string[]) => {
+      labels.forEach((label, i) => {
+        const c = ws.getCell(1, col + i);
+        c.value = label; c.font = bold; c.alignment = { horizontal: 'center', vertical: 'middle' };
+        c.border = { top: med, bottom: med, left: i === 0 ? med : thin, right: i === labels.length - 1 ? med : thin };
+      });
+    };
+
     if (has('tables')) {
-      const head = [w.table, w.seat, w.guest, ...(rsvpCol ? [X.rsvp] : [])];
-      const aoa: (string | number)[][] = [];
-      const merges: number[] = [];
-      for (const table of data.tables) {
-        const rows = data.byTable.get(table.id) ?? [];
-        if (aoa.length) aoa.push([]);
-        merges.push(aoa.length);
-        aoa.push([`${tableNo(table.name)} — ${rows.length}/${capacityOf(table)}`]);
-        aoa.push(head);
-        for (const row of rows) aoa.push([tableNo(table.name), row.seat, shown(row.guest), ...(rsvpCol ? [answer(row.guest)] : [])]);
-      }
-      add(w.sections.tables, aoa, [10, 8, 34, ...(rsvpCol ? [16] : [])], merges, false);
+      const ws = wb.addWorksheet(X.byTables);
+      const withRsvp = showRsvp;
+      const width = withRsvp ? 4 : 3;
+      ws.columns = [...[6, 14, 34, ...(withRsvp ? [7] : [])], 3, ...[6, 14, 34, ...(withRsvp ? [7] : [])]].map(w => ({ width: w }));
+      const tables = data.tables.filter(t => (data.byTable.get(t.id) ?? []).length);
+      const [left, right] = halves(tables, t => (data.byTable.get(t.id) ?? []).length);
+      let n = 0;
+      const startNo = new Map<string, number>();
+      for (const t of [...left, ...right]) { startNo.set(t.id, n); n += (data.byTable.get(t.id) ?? []).length; }
+      [left, right].forEach((list, side) => {
+        const col = side === 0 ? 1 : width + 2;
+        head(ws, col, ['№', X.table, X.byTablesHead, ...(withRsvp ? [X.rsvp] : [])]);
+        let r = 2;
+        for (const t of list) {
+          const rows = data.byTable.get(t.id) ?? [];
+          const top = r, bottom = r + rows.length - 1;
+          rows.forEach((row, i) => {
+            const cells = [startNo.get(t.id)! + i + 1, i === 0 ? t.name : null, shown(row.guest), ...(withRsvp ? [answer(row.guest)] : [])];
+            cells.forEach((v, k) => {
+              const c = ws.getCell(r, col + k);
+              if (v !== null) c.value = v;
+              c.font = k === 2 ? { size: 12 } : bold;
+              c.alignment = k === 0 ? { horizontal: 'right', vertical: 'middle' } : k === 1 ? { horizontal: 'center', vertical: 'middle', textRotation: 'vertical', wrapText: true } : { vertical: 'middle', horizontal: k === 3 ? 'center' : 'left' };
+              c.border = { left: k === 0 ? med : thin, right: k === width - 1 ? med : thin, top: r === top ? med : thin, bottom: r === bottom ? med : thin };
+            });
+            r++;
+          });
+          if (rows.length > 1) ws.mergeCells(top, col + 1, bottom, col + 1);
+        }
+      });
+      setup(ws);
     }
+
     if (has('index')) {
-      const aoa: (string | number)[][] = [[w.guest, w.table, w.seat, ...(rsvpCol ? [X.rsvp] : [])]];
-      for (const g of sortedGuests) {
-        const seat = data.seatOf.get(g.id);
-        aoa.push([shown(g), seat ? tableNo(seat.table.name) : '—', seat ? seat.seat : '—', ...(rsvpCol ? [answer(g)] : [])]);
-      }
-      add(w.sections.index, aoa, [34, 10, 8, ...(rsvpCol ? [16] : [])]);
+      const ws = wb.addWorksheet(X.alpha);
+      ws.columns = [8, 34, 3, 8, 34].map(w => ({ width: w }));
+      const [left, right] = halves(sortedGuests, () => 1);
+      [left, right].forEach((list, side) => {
+        const col = side === 0 ? 1 : 4;
+        head(ws, col, [X.table, X.alphaHead]);
+        list.forEach((g, i) => {
+          const seat = data.seatOf.get(g.id);
+          const r = i + 2;
+          const a = ws.getCell(r, col), b = ws.getCell(r, col + 1);
+          a.value = seat ? (showSeats ? `${seat.table.name} - ${seat.seat}` : seat.table.name) : '—';
+          b.value = shown(g);
+          a.font = bold; b.font = { size: 12 };
+          a.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; b.alignment = { vertical: 'middle' };
+          const last = i === list.length - 1;
+          a.border = { left: med, right: thin, top: thin, bottom: last ? med : thin };
+          b.border = { left: thin, right: med, top: thin, bottom: last ? med : thin };
+        });
+      });
+      setup(ws);
     }
+
     if (has('unseated')) {
-      const aoa: (string | number)[][] = [[w.guest, ...(rsvpCol ? [X.rsvp] : [])]];
-      for (const g of [...data.unseated].sort((a, b) => compareNames(shown(a), shown(b), locale))) aoa.push([shown(g), ...(rsvpCol ? [answer(g)] : [])]);
-      add(w.sections.unseated, aoa, [34, ...(rsvpCol ? [16] : [])]);
+      const ws = wb.addWorksheet(X.unseated);
+      ws.columns = [6, 34].map(w => ({ width: w }));
+      head(ws, 1, ['№', X.alphaHead]);
+      const list = [...data.unseated].sort((a, b) => compareNames(shown(a), shown(b), locale));
+      list.forEach((g, i) => {
+        const r = i + 2, last = i === list.length - 1;
+        const a = ws.getCell(r, 1), b = ws.getCell(r, 2);
+        a.value = i + 1; b.value = shown(g); a.font = bold; b.font = { size: 12 };
+        a.border = { left: med, right: thin, top: thin, bottom: last ? med : thin };
+        b.border = { left: thin, right: med, top: thin, bottom: last ? med : thin };
+      });
+      setup(ws);
     }
-    if (!wb.SheetNames.length) return;
-    XLSX.writeFile(wb, `${couple.replace(/[\\/:*?"<>|&]+/g, '').trim() || 'seating'} — ${w.title}.xlsx`);
+
+    if (has('summary')) {
+      const ws = wb.addWorksheet(X.summary);
+      ws.columns = [30, 22].map(w => ({ width: w }));
+      const rows: [string, string | number][] = [
+        [w.invitations, guests.length], [w.seated, data.seated.length], [w.notSeated, data.unseated.length],
+        [w.tablesCount, data.tables.length], [X.totalSeats, data.totalSeats], [X.freeSeats, data.totalSeats - data.seated.length],
+        ...(data.rsvp.any ? [[w.coming, `${data.rsvp.yesPeople} ${w.people}`], [w.declined, data.rsvp.no], [w.pending, data.rsvp.pending]] as [string, string | number][] : []),
+      ];
+      ws.getCell(1, 1).value = couple; ws.getCell(1, 1).font = { bold: true, size: 14 };
+      ws.getCell(2, 1).value = eventLine;
+      rows.forEach(([k, v], i) => {
+        const r = i + 4, last = i === rows.length - 1;
+        const a = ws.getCell(r, 1), b = ws.getCell(r, 2);
+        a.value = k; b.value = v; a.font = { size: 12 }; b.font = bold; b.alignment = { horizontal: 'center' };
+        a.border = { left: med, right: thin, top: i === 0 ? med : thin, bottom: last ? med : thin };
+        b.border = { left: thin, right: med, top: i === 0 ? med : thin, bottom: last ? med : thin };
+      });
+    }
+
+    if (!wb.worksheets.length) return;
+    const buffer = await wb.xlsx.writeBuffer();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    link.download = `${couple.replace(/[\\/:*?"<>|&]+/g, '').trim() || 'seating'} — ${w.title}.xlsx`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
+
 
   const placeName = (guest: PrintGuest) => {
     const name = shown(guest);
@@ -674,7 +750,7 @@ function tableNo(name: string) {
 }
 
 const XW = {
-  az: { format: 'Format', download: 'Excel yüklə', rsvp: 'Cavab', yes: 'Gələcək', no: 'Gəlməyəcək', waiting: 'Cavab yoxdur', off: '—', metric: 'Göstərici', value: 'Say', totalSeats: 'Ümumi yer', freeSeats: 'Boş yer' },
-  ru: { format: 'Формат', download: 'Скачать Excel', rsvp: 'Ответ', yes: 'Придёт', no: 'Не придёт', waiting: 'Нет ответа', off: '—', metric: 'Показатель', value: 'Кол-во', totalSeats: 'Всего мест', freeSeats: 'Свободно мест' },
-  en: { format: 'Format', download: 'Download Excel', rsvp: 'Answer', yes: 'Coming', no: 'Not coming', waiting: 'No answer', off: '—', metric: 'Metric', value: 'Count', totalSeats: 'Total seats', freeSeats: 'Free seats' },
+  az: { format: 'Format', download: 'Excel yüklə', rsvp: 'Cavab', byTables: 'Masalar üzrə', byTablesHead: 'MASALAR ÜZRƏ', table: 'MASA', alpha: 'Əlifba ilə', alphaHead: 'ƏLİFBA İLƏ', unseated: 'Yersiz', summary: 'Xülasə', totalSeats: 'Ümumi yer', freeSeats: 'Boş yer' },
+  ru: { format: 'Формат', download: 'Скачать Excel', rsvp: 'Ответ', byTables: 'По столам', byTablesHead: 'ПО СТОЛАМ', table: 'СТОЛ', alpha: 'По алфавиту', alphaHead: 'ПО АЛФАВИТУ', unseated: 'Без места', summary: 'Сводка', totalSeats: 'Всего мест', freeSeats: 'Свободно мест' },
+  en: { format: 'Format', download: 'Download Excel', rsvp: 'RSVP', byTables: 'By table', byTablesHead: 'BY TABLE', table: 'TABLE', alpha: 'A–Z', alphaHead: 'A–Z', unseated: 'No seat', summary: 'Summary', totalSeats: 'Total seats', freeSeats: 'Free seats' },
 };
