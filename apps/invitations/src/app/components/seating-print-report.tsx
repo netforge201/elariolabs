@@ -95,6 +95,8 @@ export default function SeatingPrintReport({
     window.history.replaceState(null, '', printOptionsQuery(options));
   }, [options]);
 
+  const [format, setFormat] = useState<'pdf' | 'xlsx'>('pdf');
+  const XLSX_SECTIONS: PrintSection[] = ['summary', 'tables', 'index', 'unseated'];
   const has = (section: PrintSection) => options.sections.includes(section);
   const shown = (guest: PrintGuest) => (options.names === 'invite' ? guest.inviteName?.trim() || guest.name : guest.name);
 
@@ -167,7 +169,59 @@ export default function SeatingPrintReport({
   }
 
   function print() {
+    if (format === 'xlsx') { void exportXlsx(); return; }
     void document.fonts.ready.then(() => window.print());
+  }
+
+  async function exportXlsx() {
+    const X = XW[locale];
+    const XLSX = await import('xlsx');
+    const wb = XLSX.utils.book_new();
+    const answer = (g: PrintGuest) => !g.rsvpEnabled ? X.off : g.rsvpStatus === 'yes' ? `${X.yes} (${g.rsvpGuests ?? 1})` : g.rsvpStatus === 'no' ? X.no : X.waiting;
+    const rsvpCol = showRsvp;
+    const add = (name: string, aoa: (string | number)[][], cols: number[], merges: number[] = [], filter = true) => {
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = cols.map(wch => ({ wch }));
+      ws['!merges'] = merges.map(r => ({ s: { r, c: 0 }, e: { r, c: cols.length - 1 } }));
+      if (filter && aoa.length > 1) ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: cols.length - 1 } }) };
+      XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+    };
+    if (has('summary')) {
+      const rows: (string | number)[][] = [[couple], [eventLine], [], [X.metric, X.value],
+        [w.invitations, guests.length], [w.seated, data.seated.length], [w.notSeated, data.unseated.length],
+        [w.tablesCount, data.tables.length], [X.totalSeats, data.totalSeats], [X.freeSeats, data.totalSeats - data.seated.length]];
+      if (data.rsvp.any) rows.push([], [X.rsvp], [w.coming, `${data.rsvp.yesPeople} ${w.people} (${data.rsvp.yesInvites})`], [w.declined, data.rsvp.no], [w.pending, data.rsvp.pending], [w.rsvpOff, data.rsvp.off]);
+      add(w.sections.summary, rows, [32, 30], [], false);
+    }
+    if (has('tables')) {
+      const head = [w.table, w.seat, w.guest, ...(rsvpCol ? [X.rsvp] : [])];
+      const aoa: (string | number)[][] = [];
+      const merges: number[] = [];
+      for (const table of data.tables) {
+        const rows = data.byTable.get(table.id) ?? [];
+        if (aoa.length) aoa.push([]);
+        merges.push(aoa.length);
+        aoa.push([`${tableNo(table.name)} — ${rows.length}/${capacityOf(table)}`]);
+        aoa.push(head);
+        for (const row of rows) aoa.push([tableNo(table.name), row.seat, shown(row.guest), ...(rsvpCol ? [answer(row.guest)] : [])]);
+      }
+      add(w.sections.tables, aoa, [10, 8, 34, ...(rsvpCol ? [16] : [])], merges, false);
+    }
+    if (has('index')) {
+      const aoa: (string | number)[][] = [[w.guest, w.table, w.seat, ...(rsvpCol ? [X.rsvp] : [])]];
+      for (const g of sortedGuests) {
+        const seat = data.seatOf.get(g.id);
+        aoa.push([shown(g), seat ? tableNo(seat.table.name) : '—', seat ? seat.seat : '—', ...(rsvpCol ? [answer(g)] : [])]);
+      }
+      add(w.sections.index, aoa, [34, 10, 8, ...(rsvpCol ? [16] : [])]);
+    }
+    if (has('unseated')) {
+      const aoa: (string | number)[][] = [[w.guest, ...(rsvpCol ? [X.rsvp] : [])]];
+      for (const g of [...data.unseated].sort((a, b) => compareNames(shown(a), shown(b), locale))) aoa.push([shown(g), ...(rsvpCol ? [answer(g)] : [])]);
+      add(w.sections.unseated, aoa, [34, ...(rsvpCol ? [16] : [])]);
+    }
+    if (!wb.SheetNames.length) return;
+    XLSX.writeFile(wb, `${couple.replace(/[\\/:*?"<>|&]+/g, '').trim() || 'seating'} — ${w.title}.xlsx`);
   }
 
   const placeName = (guest: PrintGuest) => {
@@ -203,13 +257,17 @@ export default function SeatingPrintReport({
       <aside className="pr-toolbar" aria-label={w.include}>
         <div className="pr-toolbar-row">
           <Link href="/dashboard/seating" className="pr-btn">← {w.back}</Link>
-          <button type="button" className="pr-btn pr-btn--primary" onClick={print} disabled={options.sections.length === 0}>{w.print}</button>
+          <Segment label={XW[locale].format} value={format} onChange={setFormat} items={[['pdf', 'PDF'], ['xlsx', 'Excel']]} />
+          <button type="button" className="pr-btn pr-btn--primary" onClick={print}
+            disabled={format === 'xlsx' ? !options.sections.some(x => XLSX_SECTIONS.includes(x)) : options.sections.length === 0}>
+            {format === 'xlsx' ? XW[locale].download : w.print}
+          </button>
           <span className="pr-hint">{w.hint}</span>
         </div>
         <fieldset className="pr-field">
           <legend>{w.include}</legend>
           <div className="pr-chips">
-            {PRINT_SECTIONS.map(section => (
+            {PRINT_SECTIONS.filter(section => format === 'pdf' || XLSX_SECTIONS.includes(section)).map(section => (
               <label key={section} className={`pr-chip ${has(section) ? 'is-on' : ''}`}>
                 <input type="checkbox" checked={has(section)} onChange={() => toggleSection(section)} />
                 {w.sections[section]}
@@ -614,3 +672,9 @@ function compareNames(a: string, b: string, locale: string) {
 function tableNo(name: string) {
   return name.match(/\d+/)?.[0] ?? name;
 }
+
+const XW = {
+  az: { format: 'Format', download: 'Excel yüklə', rsvp: 'Cavab', yes: 'Gələcək', no: 'Gəlməyəcək', waiting: 'Cavab yoxdur', off: '—', metric: 'Göstərici', value: 'Say', totalSeats: 'Ümumi yer', freeSeats: 'Boş yer' },
+  ru: { format: 'Формат', download: 'Скачать Excel', rsvp: 'Ответ', yes: 'Придёт', no: 'Не придёт', waiting: 'Нет ответа', off: '—', metric: 'Показатель', value: 'Кол-во', totalSeats: 'Всего мест', freeSeats: 'Свободно мест' },
+  en: { format: 'Format', download: 'Download Excel', rsvp: 'Answer', yes: 'Coming', no: 'Not coming', waiting: 'No answer', off: '—', metric: 'Metric', value: 'Count', totalSeats: 'Total seats', freeSeats: 'Free seats' },
+};

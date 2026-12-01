@@ -1353,7 +1353,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
             className="sp-export-button"
             onClick={() => window.open('/dashboard/seating/print', '_blank', 'noopener,noreferrer')}
           >
-            {locale === 'ru' ? 'Экспорт PDF' : locale === 'az' ? 'PDF ixracı' : 'Export PDF'}
+            {locale === 'ru' ? 'Экспорт' : locale === 'az' ? 'İxrac' : 'Export'}
           </button>
           <button className="sp-primary" onClick={() => save()} disabled={saving || saved}>{saving ? t.saving : t.save}</button>
         </div>
