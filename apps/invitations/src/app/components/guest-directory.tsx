@@ -79,6 +79,21 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [viewSort, setViewSort] = useState<'' | 'desc' | 'asc'>('');
+  // Filters, search and sort survive reloads (per browser).
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('gd-view') || '{}');
+      if (saved.filters) setFilters({ ...NO_FILTERS, ...saved.filters });
+      if (typeof saved.query === 'string') setQuery(saved.query);
+      if (saved.viewSort) setViewSort(saved.viewSort);
+    } catch { /* storage unavailable */ }
+    setRestored(true);
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    try { localStorage.setItem('gd-view', JSON.stringify({ filters, query, viewSort })); } catch { /* ignore */ }
+  }, [restored, filters, query, viewSort]);
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
   const [newSide, setNewSide] = useState<'' | 'bride' | 'groom' | 'shared'>('');

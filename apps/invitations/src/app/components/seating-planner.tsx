@@ -1846,10 +1846,10 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
               ) : null}
               {selectedTableGuests.length > 0 && (() => {
                 const L = locale === 'ru'
-                  ? { move: 'Пересадить всех за стол:', pick: 'Выберите стол', go: 'Пересадить', free: 'своб.', full: 'За выбранным столом не хватает свободных мест.' }
+                  ? { clear: 'Очистить стол', clearQ: 'Убрать всех гостей с этого стола? Гости останутся в списке без места.', move: 'Пересадить всех за стол:', pick: 'Выберите стол', go: 'Пересадить', free: 'своб.', full: 'За выбранным столом не хватает свободных мест.' }
                   : locale === 'az'
-                    ? { move: 'Hamısını başqa masaya köçür:', pick: 'Masa seçin', go: 'Köçür', free: 'boş', full: 'Seçilmiş masada kifayət qədər boş yer yoxdur.' }
-                    : { move: 'Move everyone to table:', pick: 'Choose a table', go: 'Move', free: 'free', full: 'Not enough free seats at that table.' };
+                    ? { clear: 'Masanı boşalt', clearQ: 'Bütün qonaqlar bu masadan götürülsün? Qonaqlar siyahıda yersiz qalacaq.', move: 'Hamısını başqa masaya köçür:', pick: 'Masa seçin', go: 'Köçür', free: 'boş', full: 'Seçilmiş masada kifayət qədər boş yer yoxdur.' }
+                    : { clear: 'Clear table', clearQ: 'Remove all guests from this table? They stay in the list without a seat.', move: 'Move everyone to table:', pick: 'Choose a table', go: 'Move', free: 'free', full: 'Not enough free seats at that table.' };
                 const freeSeats = (table: typeof selectedObject) => Array.from({ length: table.capacity ?? 8 }, (_, i) => `${table.id}-seat-${i}`)
                   .filter(id => !plan.assignments.some(a => a.seatId === id));
                 const others = plan.objects.filter(o => isTable(o) && o.id !== selectedObject.id);
@@ -1871,6 +1871,12 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                       {others.map(o => <option key={o.id} value={o.id}>{o.name} · {freeSeats(o).length} {L.free}</option>)}
                     </select>
                     <button type="submit" className="sp-primary">{L.go}</button>
+                    <button type="button" className="sp-danger-btn" onClick={() => {
+                      if (!window.confirm(L.clearQ)) return;
+                      const seats = new Set(selectedTableGuests.map(item => item.seatId));
+                      updatePlan({ ...plan, assignments: plan.assignments.filter(a => !seats.has(a.seatId)) });
+                      setSelectedSeat(null);
+                    }}>🗑 {L.clear}</button>
                   </form>
                 );
               })()}
