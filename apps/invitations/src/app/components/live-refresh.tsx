@@ -14,7 +14,6 @@ export default function LiveRefresh() {
   useEffect(() => {
     const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('elario-guests') : null;
     let last = '';
-    let timer: number | undefined;
     const check = async (force = false) => {
       try {
         const res = await fetch('/api/guests/version', { cache: 'no-store' });
@@ -38,7 +37,7 @@ export default function LiveRefresh() {
     const onVisible = () => { if (document.visibilityState === 'visible') void check(); };
     document.addEventListener('visibilitychange', onVisible);
     void check();
-    timer = window.setInterval(() => { if (document.visibilityState === 'visible') void check(); }, 8000);
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void check(); }, 8000);
     return () => {
       window.fetch = original;
       channel?.close();
