@@ -90,6 +90,10 @@ export async function PATCH(request: NextRequest) {
   const wedding = await getWedding(account.id);
   if (!wedding) return NextResponse.json({ error: 'Wedding not found' }, { status: 404 });
 
+  // Guests deleted elsewhere (Guests page, another tab) are dropped from the plan instead of failing the save.
+  const existing = new Set((await db.invitationGuest.findMany({ where: { weddingId: wedding.id }, select: { id: true } })).map(g => g.id));
+  parsed.data.assignments = parsed.data.assignments.filter(item => existing.has(item.guestId));
+  parsed.data.guestProfiles = Object.fromEntries(Object.entries(parsed.data.guestProfiles).filter(([id]) => existing.has(id)));
   const assignments = parsed.data.assignments;
   const guestIds = assignments.map(item => item.guestId);
   const seatIds = assignments.map(item => item.seatId);
