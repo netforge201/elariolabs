@@ -366,6 +366,14 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
   const svgRef = useRef<SVGSVGElement>(null);
   const backgroundInputRef = useRef<HTMLInputElement>(null);
   const [plan, setPlan] = useState<SeatingPlanV2>(() => initialPlan ?? createEmptySeatingPlan());
+  // Live refresh: guests added elsewhere bring their profile (side) along; local edits are kept.
+  useEffect(() => {
+    const incoming = initialPlan?.guestProfiles ?? {};
+    setPlan(current => {
+      const missing = Object.keys(incoming).filter(id => !current.guestProfiles?.[id]);
+      return missing.length ? { ...current, guestProfiles: { ...current.guestProfiles, ...Object.fromEntries(missing.map(id => [id, incoming[id]])) } } : current;
+    });
+  }, [initialPlan]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [selectedSeat, setSelectedSeat] = useState<string | null>(null);

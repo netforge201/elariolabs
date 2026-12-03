@@ -75,6 +75,7 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
   profileLabels: ProfileLabels; inviteLocale: Locale;
 }) {
   const [guests, setGuests] = useState(initial);
+  useEffect(() => { setGuests(initial); }, [initial]);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [viewSort, setViewSort] = useState<'' | 'desc' | 'asc'>('');
