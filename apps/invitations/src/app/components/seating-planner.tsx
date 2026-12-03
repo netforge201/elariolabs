@@ -678,6 +678,17 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
     };
   });
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const el = event.target as HTMLElement | null;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      setSelectedId(null); setSelectedIds([]); setSelectedSeat(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const guestDragging = guestDrag !== null;
   useEffect(() => {
     if (!guestDragging) return;
@@ -1349,10 +1360,11 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
     <div className="sp-editor" tabIndex={0} onKeyDown={handleDuplicateShortcut}>
       <header className="sp-topbar">
         <div className="sp-heading">
-          <span className="sp-eyebrow">{ui.eyebrow}</span>
-          <h1>{t.title}</h1>
-          <p>{couple} · {t.subtitle}</p>
-          <p className="sp-steps" style={{ marginTop: 6, fontSize: 13, opacity: .8 }}>{locale === 'ru' ? '1. Добавьте столы слева  →  2. Перетащите гостей справа на стулья или нажмите «Умная рассадка»  →  3. Нажмите «Сохранить»' : locale === 'az' ? '1. Soldan masaları əlavə edin  →  2. Qonaqları sağdan stullara sürüşdürün və ya «Ağıllı yerləşdirmə» basın  →  3. «Yadda saxla» basın' : '1. Add tables on the left  →  2. Drag guests from the right onto chairs or press “Smart Seating”  →  3. Press Save'}</p>
+          <h1>{t.title} <small>{couple}</small></h1>
+          <details className="sp-help">
+            <summary>{locale === 'ru' ? 'Как пользоваться?' : locale === 'az' ? 'Necə istifadə etməli?' : 'How to use'}</summary>
+            <p>{locale === 'ru' ? '1. Добавьте столы слева  →  2. Перетащите гостей справа на стулья или нажмите «Умная рассадка»  →  3. Нажмите «Сохранить»' : locale === 'az' ? '1. Soldan masaları əlavə edin  →  2. Qonaqları sağdan stullara sürüşdürün və ya «Ağıllı yerləşdirmə» basın  →  3. «Yadda saxla» basın' : '1. Add tables on the left  →  2. Drag guests from the right onto chairs or press “Smart Seating”  →  3. Press Save'}</p>
+          </details>
         </div>
         <div className="sp-top-actions">
           <span className={saved ? 'sp-save-state' : 'sp-save-state dirty'}>{saved ? t.saved : t.unsaved}</span>
@@ -1776,10 +1788,11 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
           </div>
         </main>
 
-        <aside className="sp-inspector">
-          <section>
-            <span className="sp-panel-label">{t.properties.toUpperCase()}</span>
-            {!selectedObject ? <p className="sp-muted">{t.empty}</p> : (
+        <aside className={`sp-inspector ${selectedObject && isTable(selectedObject) ? 'has-table' : ''}`}>
+          <section className="sp-props">
+            {!selectedObject ? <><span className="sp-panel-label">{t.properties.toUpperCase()}</span><p className="sp-muted">{t.empty}</p></> : (
+              <details className="sp-props-details" open={!isTable(selectedObject)} key={selectedObject.id}>
+              <summary className="sp-panel-label">{t.properties.toUpperCase()} · {selectedObject.name}</summary>
               <div className="sp-fields">
                 <label>{t.name}
                   <input value={selectedObject.name} onChange={event => updateObject(selectedObject.id, { name: event.target.value })} />
@@ -1803,6 +1816,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                 </label>
                 <button className="sp-danger" onClick={removeSelected}>{t.delete}</button>
               </div>
+              </details>
             )}
           </section>
 

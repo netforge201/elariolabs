@@ -4541,3 +4541,26 @@ body.sp-guest-dragging, body.sp-guest-dragging * { cursor: grabbing !important; 
 .gd-dupes{border:1px solid #e6c36a;background:#fff8e6;border-radius:12px;padding:12px 14px;margin:8px 0;display:grid;gap:10px;color:#3a2e10}
 .gd-dupe-card{display:grid;gap:2px;background:#fff;border:1px solid #eadcb0;border-radius:10px;padding:10px 12px;font-size:14px}
 .gd-dupe-card b{font-size:15px}
+
+/* Seating editor: fits the window, panels scroll on their own */
+.sp-topbar { padding:0 0 10px; margin-bottom:10px; }
+.sp-heading h1 { font-size:22px; margin:0; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.sp-heading h1 small { font-size:12px; font-weight:400; color:var(--sp-muted); letter-spacing:0; }
+.sp-help { margin-top:4px; font-size:12px; color:var(--sp-muted); }
+.sp-help summary { cursor:pointer; width:max-content; }
+.sp-help p { margin-top:4px; }
+.sp-props-details summary { cursor:pointer; list-style:none; display:flex; justify-content:space-between; }
+.sp-props-details summary::after { content:'▾'; transition:transform .15s; }
+.sp-props-details:not([open]) summary::after { transform:rotate(-90deg); }
+.sp-props-details[open] summary { margin-bottom:12px; }
+.sp-danger-btn { min-height:34px; border:1px solid #ead9d5; color:#a6584c; background:#fffafa; border-radius:7px; font-size:11px; }
+.sp-danger-btn:hover { background:#fdecea; }
+@media(min-width:1101px) {
+  .sp-workspace { height:calc(100svh - 120px); min-height:520px; }
+  .sp-tools,.sp-inspector { overflow-y:auto; overscroll-behavior:contain; min-height:0; }
+  .sp-canvas-area { min-height:0; }
+  .sp-canvas { flex:1 1 auto; height:auto; min-height:0; }
+  .sp-inspector.has-table .sp-table-guests { order:-1; }
+  .sp-inspector.has-table .sp-props { order:0; }
+}
+.sp-inspector.has-table .sp-table-guests { margin-top:0; }
