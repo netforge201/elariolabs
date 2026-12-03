@@ -80,13 +80,35 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
   const [viewSort, setViewSort] = useState<'' | 'desc' | 'asc'>('');
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
+  const [newSide, setNewSide] = useState<'' | 'bride' | 'groom' | 'shared'>('');
+  const [dupes, setDupes] = useState<DirectoryGuest[] | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const norm = (v: string) => v.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
 
-  async function addGuest(event: React.FormEvent) {
-    event.preventDefault();
-    if (!newName.trim() || !fl) return;
+  async function addGuest(event?: React.FormEvent, force = false) {
+    event?.preventDefault();
+    if (!newName.trim() || !newSide || !fl) return;
+    if (!force) {
+      const n = norm(newName);
+      const same = guests.filter(g => norm(g.name) === n || (g.inviteName && norm(g.inviteName) === n));
+      if (same.length) { setDupes(same); return; }
+    }
+    setDupes(null);
     setAdding(true);
-    const response = await fetch('/api/guests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newName.trim() }) }).catch(() => null);
+    const response = await fetch('/api/guests', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: newName.trim(), side: newSide }) }).catch(() => null);
     if (response?.ok) window.location.reload(); else { alert(fl.addError); setAdding(false); }
+  }
+
+  async function removeGuests(ids: string[]) {
+    if (!ids.length || !fl) return;
+    const names = guests.filter(g => ids.includes(g.id)).map(g => g.name);
+    if (!window.confirm(`${fl.confirmDelete}\n\n${names.slice(0, 30).join('\n')}${names.length > 30 ? `\n… +${names.length - 30}` : ''}`)) return;
+    setBusy('delete');
+    const response = await fetch('/api/guests', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }).catch(() => null);
+    setBusy(null);
+    if (!response?.ok) { setError(r.error); return; }
+    setGuests(list => list.filter(g => !ids.includes(g.id)));
+    setSelected(new Set());
   }
 
   async function importFile(file: File | undefined) {
@@ -198,13 +220,37 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
 
       {fl && (
         <form id="add-guest" onSubmit={addGuest} className="guests-search" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input value={newName} onChange={event => setNewName(event.target.value)} placeholder={fl.addPh} style={{ flex: '1 1 260px' }} disabled={adding} />
-          <button type="submit" className="guest-action guest-action--primary" disabled={adding || !newName.trim()}>{fl.add}</button>
+          <input value={newName} onChange={event => { setNewName(event.target.value); setDupes(null); }} placeholder={fl.addPh} style={{ flex: '1 1 260px' }} disabled={adding} />
+          <select required value={newSide} onChange={event => setNewSide(event.target.value as typeof newSide)} disabled={adding} aria-label={fl.side}
+            style={{ borderColor: newName.trim() && !newSide ? '#c0392b' : undefined }}>
+            <option value="" disabled>{fl.sidePick}</option>
+            <option value="groom">{fl.groom}</option>
+            <option value="bride">{fl.bride}</option>
+            <option value="shared">{fl.shared}</option>
+          </select>
+          <button type="submit" className="guest-action guest-action--primary" disabled={adding || !newName.trim() || !newSide}>{fl.add}</button>
           <label className="guest-action" style={{ cursor: 'pointer' }}>
             {fl.import}
             <input type="file" hidden accept=".csv,.xls,.xlsx,.doc,.docx,.txt,.pdf" disabled={adding} onChange={event => void importFile(event.target.files?.[0])} />
           </label>
         </form>
+      )}
+      {fl && dupes && (
+        <div className="gd-dupes" role="alert">
+          <strong>⚠ {fl.dupTitle}</strong>
+          {dupes.map(g => (
+            <div key={g.id} className="gd-dupe-card">
+              <b>{g.name}</b>
+              {g.inviteName && <span>{pl.inviteAs}: {g.inviteName}</span>}
+              <span>{fl.side}: {g.side === 'bride' ? fl.bride : g.side === 'groom' ? fl.groom : fl.shared}{g.group ? ` · ${fl.group}: ${groupOptions.find(o => o.id === g.group)?.name ?? g.group}` : ''}</span>
+              <span>👁 {g.views ?? 0} · <a href={`/guest/${g.slug}`} target="_blank" rel="noreferrer">/guest/{g.slug}</a></span>
+            </div>
+          ))}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="guest-action guest-action--primary" onClick={() => void addGuest(undefined, true)}>{fl.dupAdd}</button>
+            <button type="button" className="guest-action" onClick={() => setDupes(null)}>{fl.cancel}</button>
+          </div>
+        </div>
       )}
 
       <label className="guests-search" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -315,6 +361,17 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
             placeholder={labels.search} aria-label={labels.search} />
         </div>
       )}
+      {fl && visible.length > 0 && (
+        <div className="gd-bulk">
+          <label><input type="checkbox" checked={visible.every(g => selected.has(g.id))}
+            onChange={e => setSelected(e.target.checked ? new Set([...selected, ...visible.map(g => g.id)]) : new Set())} /> {fl.selectAll}</label>
+          {selected.size > 0 && <>
+            <span>{fl.selected}: <b>{selected.size}</b></span>
+            <button type="button" className="guest-action" onClick={() => setSelected(new Set())}>{fl.clearSel}</button>
+            <button type="button" className="guest-action gd-danger" disabled={busy !== null} onClick={() => void removeGuests([...selected])}>🗑 {fl.deleteSelected}</button>
+          </>}
+        </div>
+      )}
       <div className="guests-table-labels"><span>{labels.guestColumn}</span><span>{labels.linkColumn}</span><span /></div>
       {visible.length === 0 && <p className="guests-no-match">{labels.noMatch}</p>}
       {visible.map(guest => {
@@ -327,6 +384,8 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
           <div key={guest.id} className="guests-row-wrap">
           <div className="guests-table-row">
             <div className="guest-identity">
+              {fl && <input type="checkbox" className="gd-check" aria-label={guest.name} checked={selected.has(guest.id)}
+                onChange={e => setSelected(prev => { const next = new Set(prev); if (e.target.checked) next.add(guest.id); else next.delete(guest.id); return next; })} />}
               <span className="guest-number">{String(index + 1).padStart(2, '0')}</span>
               <span className="guest-identity-text">
                 <strong>{guest.name}</strong>
@@ -365,6 +424,7 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
               <a href={`/guest/${guest.slug}`} target="_blank" rel="noreferrer" className="guest-action">
                 {labels.open} <ArrowUpRightIcon className="w-3.5 h-3.5" aria-hidden="true" />
               </a>
+              {fl && <button type="button" className="guest-action gd-danger" disabled={busy !== null} title={fl.delete} aria-label={`${fl.delete}: ${guest.name}`} onClick={() => void removeGuests([guest.id])}>🗑</button>}
             </div>
           </div>
           {editingId === guest.id && (

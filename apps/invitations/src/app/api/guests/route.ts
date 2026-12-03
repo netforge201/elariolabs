@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
   const parsed = z.object({
     name: z.string().trim().min(1).max(160),
     template: templateSchema.optional(),
+    side: z.enum(['bride', 'groom', 'shared']).optional(),
   }).safeParse(await request.json().catch(() => null));
 
   if (!parsed.success) {
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
 
   const wedding = await db.invitationWedding.findUnique({
     where: { accountId: account.id },
-    select: { id: true, template: true },
+    select: { id: true, template: true, theme: true },
   });
   if (!wedding) {
     return NextResponse.json({ error: 'Create and save the wedding first.' }, { status: 400 });
@@ -82,6 +83,17 @@ export async function POST(request: NextRequest) {
     },
     select: { id: true, name: true, slug: true, template: true, createdAt: true },
   });
+
+  if (parsed.data.side) {
+    const theme = (wedding.theme && typeof wedding.theme === 'object' && !Array.isArray(wedding.theme) ? wedding.theme : {}) as Record<string, unknown>;
+    const plan = (theme.seatingPlan && typeof theme.seatingPlan === 'object' ? theme.seatingPlan : {}) as Record<string, unknown>;
+    const profiles = (plan.guestProfiles && typeof plan.guestProfiles === 'object' ? plan.guestProfiles : {}) as Record<string, unknown>;
+    profiles[guest.id] = { side: parsed.data.side, group: '', requiredNeighbors: [], preferredNeighbors: [], excludedNeighbors: [], isVip: false, accessibility: false };
+    await db.invitationWedding.update({
+      where: { id: wedding.id },
+      data: { theme: { ...theme, seatingPlan: { ...plan, guestProfiles: profiles } } as never },
+    });
+  }
 
   return NextResponse.json({ guest }, { status: 201 });
 }
@@ -133,7 +145,8 @@ export async function DELETE(request: NextRequest) {
   const account = await currentInvitationAccount();
   if (!account) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const parsed = z.object({ id: z.string().uuid() })
+  const parsed = z.object({ id: z.string().uuid().optional(), ids: z.array(z.string().uuid()).max(2000).optional() })
+    .refine(v => v.id || v.ids?.length)
     .safeParse(await request.json().catch(() => null));
 
   if (!parsed.success) {
@@ -147,12 +160,12 @@ export async function DELETE(request: NextRequest) {
   if (!wedding) return NextResponse.json({ error: 'Wedding not found' }, { status: 404 });
 
   const result = await db.invitationGuest.deleteMany({
-    where: { id: parsed.data.id, weddingId: wedding.id },
+    where: { id: { in: parsed.data.ids ?? [parsed.data.id!] }, weddingId: wedding.id },
   });
 
   if (!result.count) {
     return NextResponse.json({ error: 'Guest not found' }, { status: 404 });
   }
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, deleted: result.count });
 }

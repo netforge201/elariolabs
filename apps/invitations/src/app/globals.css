@@ -4531,3 +4531,13 @@ body.sp-guest-dragging, body.sp-guest-dragging * { cursor: grabbing !important; 
 .gd-filter select { width: 100%; padding: 9px 10px; border: 1px solid #e4dfd7; border-radius: 10px; background: #fff; color: #3d3730; font-size: 14px; }
 .gd-filter.is-set select { border-color: #806a78; background: #f6f1f5; }
 .gd-filter-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 13px; color: #766e64; }
+
+/* Guests: delete, bulk select, duplicate warning */
+.gd-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.gd-bulk label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.gd-check{width:18px;height:18px;flex:none;cursor:pointer;margin-right:6px}
+.guest-action.gd-danger{color:#b3261e;border-color:#e8b4b0}
+.guest-action.gd-danger:hover{background:#fdecea}
+.gd-dupes{border:1px solid #e6c36a;background:#fff8e6;border-radius:12px;padding:12px 14px;margin:8px 0;display:grid;gap:10px;color:#3a2e10}
+.gd-dupe-card{display:grid;gap:2px;background:#fff;border:1px solid #eadcb0;border-radius:10px;padding:10px 12px;font-size:14px}
+.gd-dupe-card b{font-size:15px}
