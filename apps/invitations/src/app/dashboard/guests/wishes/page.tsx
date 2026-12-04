@@ -40,10 +40,11 @@ export default async function WishesPage() {
         <PrintButton label={t.print} />
       </div>
       <article className="wish-page">
+        <i className="wish-frame" aria-hidden="true" />
         <header className="wish-head">
           {wedding && <p className="wish-couple">{wedding.partnerOne} <span>&amp;</span> {wedding.partnerTwo}</p>}
+          <div className="wish-orn" aria-hidden="true">❖ ❖ ❖</div>
           <h1>{t.title}</h1>
-          <div className="wish-orn" aria-hidden="true"><i /><b>❦</b><i /></div>
           {wishes.length > 0 && <p className="wish-count">{wishes.length} {t.count}</p>}
         </header>
         {wishes.length === 0 ? <p className="wish-empty">{t.empty}</p> : (
@@ -51,7 +52,7 @@ export default async function WishesPage() {
             {wishes.map(w => (
               <li key={w.id} className="wish-item">
                 <p className="wish-text">“{w.rsvpNote!.trim()}”</p>
-                <p className="wish-name">— {w.name}</p>
+                <p className="wish-name">{w.name}</p>
               </li>
             ))}
           </ol>
@@ -62,30 +63,34 @@ export default async function WishesPage() {
 }
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Marck+Script&display=swap');
-.wish-root { min-height: 100vh; background: #f3eee4; padding: 24px 16px 48px; font-family: 'Cormorant Garamond', Georgia, serif; color: #3b2a22; }
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Pinyon+Script&display=swap');
+.wish-root { min-height: 100vh; background: #f3eee4; padding: 24px 16px 48px; font-family: 'Cormorant Garamond', Georgia, serif; color: #4a1d24; }
 .wish-bar { max-width: 210mm; margin: 0 auto 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-family: system-ui, sans-serif; font-size: 14px; }
 .wish-bar a { color: #1f3a2e; text-decoration: none; }
-.wish-bar button { border: 0; border-radius: 999px; padding: 10px 18px; background: #1f3a2e; color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-.wish-page { max-width: 210mm; margin: 0 auto; background: #fffdf8; border: 1px solid #e3d6bf; box-shadow: 0 10px 30px rgba(60,40,20,.08); padding: 18mm 16mm; outline: 1px solid #c9a24a; outline-offset: -8mm; }
-.wish-head { text-align: center; margin-bottom: 10mm; }
-.wish-couple { margin: 0; font-family: 'Marck Script', cursive; font-size: 30px; color: #8c2a2e; }
-.wish-couple span { color: #c9a24a; }
-.wish-head h1 { margin: 6px 0 0; font-size: 15px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; }
-.wish-orn { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px auto 0; color: #c9a24a; }
-.wish-orn i { width: 60px; height: 1px; background: #c9a24a; }
-.wish-count { margin: 8px 0 0; font-style: italic; color: #8a6e55; }
+.wish-bar button { border: 0; border-radius: 999px; padding: 10px 18px; background: #8c2f39; color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.wish-page { position: relative; max-width: 210mm; min-height: 297mm; box-sizing: border-box; margin: 0 auto; background: #fffdf8; box-shadow: 0 10px 30px rgba(60,40,20,.08); padding: 24mm 26mm; }
+.wish-frame { position: absolute; inset: 8mm; border: 1.2px solid #8c2f39; pointer-events: none; }
+.wish-frame::after { content: ''; position: absolute; inset: 1.6mm; border: .6px solid #c4a15a; }
+.wish-head { text-align: center; margin-bottom: 12mm; }
+.wish-couple { margin: 0; font-family: 'Pinyon Script', cursive; font-size: 44px; line-height: 1.15; color: #8c2f39; }
+.wish-couple span { color: #c4a15a; }
+.wish-orn { margin: 4px 0 6px; color: #c4a15a; font-size: 13px; letter-spacing: .4em; }
+.wish-head h1 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .38em; text-transform: uppercase; color: #8a6f4a; }
+.wish-count { margin: 8px 0 0; font-style: italic; color: #8a6f4a; }
 .wish-empty { text-align: center; font-style: italic; }
-.wish-list { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 10mm; }
-.wish-item { break-inside: avoid; margin: 0 0 7mm; padding: 0 0 6mm; border-bottom: 1px solid #ecdfc8; }
-.wish-text { margin: 0; font-size: 17px; font-style: italic; line-height: 1.45; white-space: pre-line; }
-.wish-name { margin: 3mm 0 0; text-align: right; font-weight: 700; font-size: 15px; color: #8c2a2e; }
-@media (max-width: 640px) { .wish-list { columns: 1; } .wish-page { padding: 14mm 10mm; outline-offset: -5mm; } }
+.wish-list { list-style: none; margin: 0 auto; padding: 0; max-width: 135mm; }
+.wish-item { break-inside: avoid; text-align: center; padding: 0 0 6mm; margin: 0 0 6mm; position: relative; }
+.wish-item + .wish-item::before { content: '✦'; position: absolute; top: -9.5mm; left: 0; right: 0; color: #c4a15a; font-size: 10px; }
+.wish-item:not(:last-child) { margin-bottom: 12mm; }
+.wish-text { margin: 0; font-size: 18px; font-style: italic; line-height: 1.5; white-space: pre-line; color: #3b2a22; }
+.wish-name { margin: 2.5mm 0 0; font-weight: 600; font-size: 15px; letter-spacing: .04em; color: #8c2f39; }
+@media (max-width: 640px) { .wish-page { padding: 18mm 12mm; min-height: 0; } .wish-frame { inset: 4mm; } .wish-couple { font-size: 34px; } }
 @media print {
-  @page { size: A4; margin: 10mm; }
+  @page { size: A4; margin: 18mm 20mm; }
   .wish-root { background: #fff; padding: 0; }
   .wish-bar { display: none; }
-  .wish-page { box-shadow: none; border: 0; max-width: none; outline: none; padding: 4mm 6mm; }
-  .wish-list { columns: 2; }
+  .wish-page { box-shadow: none; max-width: none; min-height: 0; padding: 4mm 6mm; }
+  /* Fixed elements repeat on every printed page: the double frame shows on all sheets. */
+  .wish-frame { position: fixed; inset: -10mm -12mm; }
 }
 `;
