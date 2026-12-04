@@ -494,6 +494,8 @@ model InvitationGuest {
   lastViewedAt DateTime?      @map("last_viewed_at")
   /// Seats this invitation takes at a table (migration 016). Null → derived from companion/RSVP.
   partySize   Int?            @map("party_size")
+  /// Marked on the wedding day from the "find seat" page (migration 017).
+  arrivedAt   DateTime?       @map("arrived_at")
   createdAt DateTime          @default(now()) @map("created_at")
   updatedAt DateTime          @updatedAt @map("updated_at")
   wedding   InvitationWedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)

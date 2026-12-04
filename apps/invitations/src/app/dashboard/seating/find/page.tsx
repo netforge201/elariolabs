@@ -21,7 +21,7 @@ export default async function FindSeatPage() {
 
   const guests = await db.invitationGuest.findMany({
     where: { weddingId: wedding.id },
-    select: { id: true, name: true, inviteName: true },
+    select: { id: true, name: true, inviteName: true, arrivedAt: true },
   });
   const plan = normalizeSeatingPlan((wedding.theme as Record<string, unknown> | null)?.seatingPlan);
   const where = new Map<string, { table: string; seat: number }>();
@@ -30,7 +30,7 @@ export default async function FindSeatPage() {
     const loc = locateSeat(plan, a.seatId);
     if (loc) where.set(a.guestId, { table: loc.table.name, seat: loc.index + 1 });
   }
-  const rows = guests.map(g => ({ name: g.name, alt: g.inviteName ?? '', table: where.get(g.id)?.table ?? null, seat: where.get(g.id)?.seat ?? null }));
+  const rows = guests.map(g => ({ id: g.id, arrived: !!g.arrivedAt, name: g.name, alt: g.inviteName ?? '', table: where.get(g.id)?.table ?? null, seat: where.get(g.id)?.seat ?? null }));
 
   return <FindSeat rows={rows} couple={`${wedding.partnerOne} & ${wedding.partnerTwo}`} locale={locale} />;
 }
