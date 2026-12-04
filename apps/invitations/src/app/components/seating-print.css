@@ -173,3 +173,66 @@
 .pr-ix .pr-ix-no { width: 14mm; text-align: center; font-weight: 700; white-space: nowrap; }
 .pr-ix-letter td { background: #f2f4f2; font-weight: 700; }
 .pr-ix tr { break-inside: avoid; }
+
+/* ---------- Layout: settings on the left, pages on the right (screen) ---------- */
+@media screen {
+  .pr-root { display: grid; grid-template-columns: 290px minmax(0, 1fr); padding: 0; }
+  .pr-side {
+    position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
+    padding: 18px 16px; margin: 0; border-right: 1px solid var(--line); border-bottom: 0; box-shadow: none; background: #fff;
+  }
+  .pr-side .pr-field { flex-direction: column; align-items: stretch; gap: 6px; }
+  .pr-side .pr-segment { display: flex; }
+  .pr-side .pr-segment button { flex: 1; }
+  .pr-side-back { color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+  .pr-side-group { margin: 0; padding: 0; border: 0; display: grid; gap: 2px; }
+  .pr-side-group legend { margin-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .pr-side-check { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 9px; font-size: 14px; cursor: pointer; }
+  .pr-side-check:hover { background: var(--soft); }
+  .pr-side-check.is-on { font-weight: 600; }
+  .pr-side-check input { width: 17px; height: 17px; margin: 0; accent-color: var(--ink); }
+  .pr-side-check small { margin-left: auto; color: var(--muted); font-weight: 500; font-size: 12px; }
+  .pr-side-foot { margin-top: auto; display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .pr-side-foot .pr-btn { width: 100%; }
+  .pr-main { min-width: 0; padding: 0 0 48px; }
+  .pr-main-bar {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 12px 20px; margin-bottom: 20px; background: rgba(223, 229, 223, .94); backdrop-filter: blur(6px);
+  }
+  .pr-main-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pr-main-nav button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: 600 13px inherit; color: var(--ink); cursor: pointer; }
+  .pr-main-nav button:hover { border-color: var(--ink); }
+  .pr-xlsx-note { margin: 24px; padding: 16px 18px; border-radius: 12px; background: #fff; font-size: 14px; }
+  .pr-document.is-hidden { display: none; }
+  .pr-document.is-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-items: start; gap: 16px; padding: 0 20px; }
+  .pr-document.is-grid .pr-sheet { zoom: .3; width: var(--sheet-w); cursor: zoom-in; transition: box-shadow .15s; }
+  .pr-document.is-grid .pr-sheet:hover { box-shadow: 0 0 0 6px var(--ink); }
+  .pr-document.is-grid .pr-plan, .pr-document.is-grid .pr-tent { width: calc(var(--sheet-w) * 1.414); }
+}
+@media screen and (max-width: 860px) {
+  .pr-root { grid-template-columns: 1fr; }
+  .pr-side { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+/* ---------- Table number tent: one table per landscape sheet, fold in the middle ---------- */
+.pr-tent {
+  position: relative; display: grid; grid-template-rows: 1fr 1fr; padding: 0 !important;
+  width: min(100%, calc(var(--sheet-w) * 1.414)); aspect-ratio: 297 / 210; min-height: 0; background: #fbf8f3;
+}
+.pr-tent-half { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pr-tent-half.is-flipped { transform: rotate(180deg); }
+.pr-tent-art { position: absolute; inset: 4% 6%; width: 88%; height: 92%; }
+.pr-tent-text { position: relative; text-align: center; color: #3b342e; margin-top: 4%; }
+.pr-tent-kicker { margin: 0; font: 500 11pt 'Cormorant Garamond', Georgia, serif; letter-spacing: .45em; color: #9a8a76; text-transform: uppercase; }
+.pr-tent-no { margin: 0; font: 300 92pt/1 'Cormorant Garamond', Georgia, serif; }
+.pr-tent-couple { margin: 2mm 0 0; font: 400 20pt 'Great Vibes', cursive; color: #b9975b; }
+.pr-paper-a3 .pr-tent-no { font-size: 132pt; }
+.pr-paper-a3 .pr-tent-couple { font-size: 28pt; }
+.pr-tent-fold { position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed #cdbfa8; }
+@media print {
+  .pr-main-bar, .pr-side, .pr-xlsx-note { display: none !important; }
+  .pr-main { padding: 0; }
+  .pr-tent { page: tent; width: 100% !important; height: 209mm; aspect-ratio: auto; break-inside: avoid; }
+  .pr-paper-a3 .pr-tent { height: 296mm; }
+  .pr-document.is-grid .pr-sheet { zoom: 1; }
+}

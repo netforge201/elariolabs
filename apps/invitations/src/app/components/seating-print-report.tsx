@@ -2,7 +2,7 @@
 
 import './seating-print.css';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SeatingObject, SeatingPlanV2 } from '@/lib/seating-types';
 import type { Locale } from './invitation/catalog';
 import { formatDateParts } from './invitation/event-time';
@@ -41,7 +41,7 @@ const WORDS = {
     coming: 'Gələcək', declined: 'Gəlməyəcək', pending: 'Cavab gözlənilir', rsvpOff: 'RSVP bağlı', people: 'nəfər',
     invitationsShort: 'dəvətnamə', family: 'ailə ilə', expected: 'Gözlənilir', emptyTable: 'Boş masa', freeSeats: 'boş yer',
     warnDeclined: 'Gəlməyəcəyini bildirib, amma yeri saxlanılıb', contents: 'Tərkib', generated: 'Tarix', page: 'səh.',
-    taken: 'Tutulub', freeLegend: 'Boş', print: 'PDF kimi saxla', back: 'Redaktora qayıt',
+    taken: 'Tutulub', freeLegend: 'Boş', print: 'PDF kimi saxla', back: 'Redaktora qayıt', tableWord: 'Masa', pages: 'səh.', thumbs: 'Miniatürlər', large: 'Böyük', settings: 'Parametrlər', pageOf: 'Səhifə', tentHint: 'Vərəqi qırıq xətt üzrə qatlayın — nömrə hər iki tərəfdən görünəcək.',
     hint: 'Çap pəncərəsində “PDF kimi saxla” seçin.', include: 'Daxil et', idxTable: 'Masa', idxGuest: 'Qonaq', paper: 'Kağız', namesLabel: 'Adlar',
     namesInvite: 'Dəvətnamədəki ad', namesNick: 'Ləqəb', rsvpLabel: 'RSVP', on: 'Göstər', off: 'Gizlət', seatsLabel: 'Stullar', seatsOn: 'Masalar və stullar', seatsOff: 'Yalnız masalar',
     noSections: 'Ən azı bir bölmə seçin.', cut: 'Kəsik xətti üzrə kəsin', noTables: 'Planda hələ masa yoxdur.',
@@ -55,7 +55,7 @@ const WORDS = {
     coming: 'Придут', declined: 'Не придут', pending: 'Ждём ответа', rsvpOff: 'RSVP выключен', people: 'чел.',
     invitationsShort: 'приглаш.', family: 'с семьёй', expected: 'Ожидается', emptyTable: 'Пустой стол', freeSeats: 'свободных мест',
     warnDeclined: 'Отказались (RSVP), но место за ними занято', contents: 'Содержание', generated: 'Дата', page: 'стр.',
-    taken: 'Занято', freeLegend: 'Свободно', print: 'Сохранить PDF', back: 'Вернуться к редактору',
+    taken: 'Занято', freeLegend: 'Свободно', print: 'Сохранить PDF', back: 'Вернуться к редактору', tableWord: 'Стол', pages: 'стр.', thumbs: 'Миниатюры', large: 'Крупно', settings: 'Настройки', pageOf: 'Страница', tentHint: 'Согните лист по пунктиру — номер будет виден с обеих сторон.',
     hint: 'В окне печати выберите «Сохранить как PDF».', include: 'Включить', idxTable: 'Стол', idxGuest: 'Гость', paper: 'Бумага', namesLabel: 'Имена',
     namesInvite: 'Имя из приглашения', namesNick: 'Ник', rsvpLabel: 'RSVP', on: 'Показать', off: 'Скрыть', seatsLabel: 'Стулья', seatsOn: 'Столы и стулья', seatsOff: 'Только столы',
     noSections: 'Выберите хотя бы один раздел.', cut: 'Разрежьте по пунктиру', noTables: 'На плане пока нет столов.',
@@ -69,7 +69,7 @@ const WORDS = {
     coming: 'Coming', declined: 'Not coming', pending: 'Awaiting reply', rsvpOff: 'RSVP off', people: 'people',
     invitationsShort: 'invitations', family: 'with family', expected: 'Expected', emptyTable: 'Empty table', freeSeats: 'free seats',
     warnDeclined: 'Declined (RSVP) but still holding a seat', contents: 'Contents', generated: 'Date', page: 'p.',
-    taken: 'Taken', freeLegend: 'Free', print: 'Save as PDF', back: 'Back to editor',
+    taken: 'Taken', freeLegend: 'Free', print: 'Save as PDF', back: 'Back to editor', tableWord: 'Table', pages: 'pp.', thumbs: 'Thumbnails', large: 'Large', settings: 'Settings', pageOf: 'Page', tentHint: 'Fold the sheet along the dashed line — the number shows on both sides.',
     hint: 'Choose “Save as PDF” in the print dialog.', include: 'Include', idxTable: 'Table', idxGuest: 'Guest', paper: 'Paper', namesLabel: 'Names',
     namesInvite: 'Invitation name', namesNick: 'Nickname', rsvpLabel: 'RSVP', on: 'Show', off: 'Hide', seatsLabel: 'Chairs', seatsOn: 'Tables and chairs', seatsOff: 'Tables only',
     noSections: 'Choose at least one section.', cut: 'Cut along the dashed lines', noTables: 'There are no tables on the plan yet.',
@@ -96,6 +96,29 @@ export default function SeatingPrintReport({
   }, [options]);
 
   const [format, setFormat] = useState<'pdf' | 'xlsx'>('pdf');
+  const [grid, setGrid] = useState(true);
+  const docRef = useRef<HTMLDivElement>(null);
+  const [pageCounts, setPageCounts] = useState<Partial<Record<PrintSection, number>>>({});
+  // Rough printed-page count per section: sheet heights measured at full size.
+  useEffect(() => {
+    const doc = docRef.current;
+    if (!doc) return;
+    const mm = 96 / 25.4;
+    const pageH = (options.paper === 'a3' ? 388 : 265) * mm;
+    const counts: Partial<Record<PrintSection, number>> = {};
+    doc.querySelectorAll<HTMLElement>('.pr-sheet[data-section]').forEach(el => {
+      const key = el.dataset.section as PrintSection;
+      const zoom = grid ? 0.3 : 1;
+      const fixed = el.classList.contains('pr-cards') || el.classList.contains('pr-tent') || el.classList.contains('pr-plan') || key === 'summary';
+      counts[key] = (counts[key] ?? 0) + (fixed ? 1 : Math.max(1, Math.ceil(el.getBoundingClientRect().height / zoom / pageH - 0.05)));
+    });
+    setPageCounts(counts);
+  }, [options, showSeats, grid, format]);
+  const totalPages = Object.values(pageCounts).reduce((a, b) => a + (b ?? 0), 0);
+  function jumpTo(section: PrintSection) {
+    setGrid(false);
+    requestAnimationFrame(() => docRef.current?.querySelector(`[data-section="${section}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  }
   const XLSX_SECTIONS: PrintSection[] = ['tables', 'index', 'unseated', 'summary'];
   const has = (section: PrintSection) => options.sections.includes(section);
   const shown = (guest: PrintGuest) => (options.names === 'invite' ? guest.inviteName?.trim() || guest.name : guest.name);
@@ -159,6 +182,7 @@ export default function SeatingPrintReport({
   @bottom-right { content: "${w.page} " counter(page) " / " counter(pages); font: 8pt 'DM Sans', system-ui, sans-serif; color: #6b7d73; }
 }
 @page plan { size: ${size} landscape; margin: 10mm 10mm 14mm; }
+@page tent { size: ${options.paper === 'a3' ? 'A3' : 'A4'} landscape; margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
 @page cards { margin: 8mm; @bottom-left { content: none; } @bottom-right { content: none; } }`;
 
   function toggleSection(section: PrintSection) {
@@ -338,7 +362,6 @@ export default function SeatingPrintReport({
     return <span className="pr-mark is-pending">…</span>;
   };
 
-  const tableCardPages = chunk(data.tables, 2);
   const placeCardPages = chunk([...data.seated].sort((a, b) => compareNames(shown(a.guest), shown(b.guest), locale)), 8);
   const indexGroups = groupByLetter(sortedGuests, shown);
   // Alphabetical index: rows split into fixed-height columns, 2 per A4 page (3 on A3).
@@ -355,45 +378,65 @@ export default function SeatingPrintReport({
     <div className={`pr-root pr-paper-${options.paper}`}>
       <style>{pageCss}</style>
 
-      <aside className="pr-toolbar" aria-label={w.include}>
-        <div className="pr-toolbar-row">
-          <Link href="/dashboard/seating" className="pr-btn">← {w.back}</Link>
-          <Segment label={XW[locale].format} value={format} onChange={setFormat} items={[['pdf', 'PDF'], ['xlsx', 'Excel']]} />
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;500&family=Great+Vibes&display=swap" />
+      <aside className="pr-toolbar pr-side" aria-label={w.settings}>
+        <Link href="/dashboard/seating" className="pr-side-back">← {w.back}</Link>
+        <Segment label={XW[locale].format} value={format} onChange={setFormat} items={[['pdf', 'PDF'], ['xlsx', 'Excel']]} />
+        <fieldset className="pr-side-group">
+          <legend>{w.include}</legend>
+          {PRINT_SECTIONS.filter(section => format === 'pdf' || XLSX_SECTIONS.includes(section)).map(section => (
+            <label key={section} className={`pr-side-check ${has(section) ? 'is-on' : ''}`}>
+              <input type="checkbox" checked={has(section)} onChange={() => toggleSection(section)} />
+              <span>{w.sections[section]}</span>
+              {format === 'pdf' && has(section) && pageCounts[section] ? <small>{pageCounts[section]} {w.pages}</small> : null}
+            </label>
+          ))}
+        </fieldset>
+        {format === 'pdf' && (
+          <>
+            <Segment label={w.paper} value={options.paper} onChange={paper => setOptions(o => ({ ...o, paper }))}
+              items={[['a4', 'A4'], ['a3', 'A3']]} />
+            <Segment label={w.seatsLabel} value={showSeats ? 'on' : 'off'} onChange={v => setShowSeats(v === 'on')}
+              items={[['on', w.seatsOn], ['off', w.seatsOff]]} />
+          </>
+        )}
+        <Segment label={w.namesLabel} value={options.names} onChange={names => setOptions(o => ({ ...o, names }))}
+          items={[['invite', w.namesInvite], ['nick', w.namesNick]]} />
+        {data.rsvp.any && (
+          <Segment label={w.rsvpLabel} value={options.rsvp ? 'on' : 'off'} onChange={v => setOptions(o => ({ ...o, rsvp: v === 'on' }))}
+            items={[['on', w.on], ['off', w.off]]} />
+        )}
+        {options.sections.length === 0 && <p className="pr-warning" role="alert">{w.noSections}</p>}
+        <div className="pr-side-foot">
           <button type="button" className="pr-btn pr-btn--primary" onClick={print}
             disabled={format === 'xlsx' ? !options.sections.some(x => XLSX_SECTIONS.includes(x)) : options.sections.length === 0}>
-            {format === 'xlsx' ? XW[locale].download : w.print}
+            {format === 'xlsx' ? XW[locale].download : `${w.print}${totalPages ? ` · ${totalPages} ${w.pages}` : ''}`}
           </button>
-          <span className="pr-hint">{w.hint}</span>
+          {format === 'pdf' && <span className="pr-hint">{w.hint}</span>}
+          {format === 'pdf' && has('tablecards') && <span className="pr-hint">{w.tentHint}</span>}
         </div>
-        <fieldset className="pr-field">
-          <legend>{w.include}</legend>
-          <div className="pr-chips">
-            {PRINT_SECTIONS.filter(section => format === 'pdf' || XLSX_SECTIONS.includes(section)).map(section => (
-              <label key={section} className={`pr-chip ${has(section) ? 'is-on' : ''}`}>
-                <input type="checkbox" checked={has(section)} onChange={() => toggleSection(section)} />
-                {w.sections[section]}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <div className="pr-toolbar-row">
-          <Segment label={w.paper} value={options.paper} onChange={paper => setOptions(o => ({ ...o, paper }))}
-            items={[['a4', 'A4'], ['a3', 'A3']]} />
-          <Segment label={w.namesLabel} value={options.names} onChange={names => setOptions(o => ({ ...o, names }))}
-            items={[['invite', w.namesInvite], ['nick', w.namesNick]]} />
-          <Segment label={w.seatsLabel} value={showSeats ? 'on' : 'off'} onChange={v => setShowSeats(v === 'on')}
-            items={[['on', w.seatsOn], ['off', w.seatsOff]]} />
-          {data.rsvp.any && (
-            <Segment label={w.rsvpLabel} value={options.rsvp ? 'on' : 'off'} onChange={v => setOptions(o => ({ ...o, rsvp: v === 'on' }))}
-              items={[['on', w.on], ['off', w.off]]} />
-          )}
-        </div>
-        {options.sections.length === 0 && <p className="pr-warning" role="alert">{w.noSections}</p>}
       </aside>
 
-      <div className={`pr-document ${showSeats ? '' : 'pr-no-seats'}`}>
+      <main className="pr-main">
+        {format === 'pdf' && (
+          <div className="pr-main-bar">
+            <nav className="pr-main-nav">
+              {PRINT_SECTIONS.filter(has).map(section => (
+                <button key={section} type="button" onClick={() => jumpTo(section)}>{w.sections[section]}</button>
+              ))}
+            </nav>
+            <div className="pr-segment" role="radiogroup">
+              <button type="button" className={grid ? 'is-on' : ''} onClick={() => setGrid(true)}>{w.thumbs}</button>
+              <button type="button" className={!grid ? 'is-on' : ''} onClick={() => setGrid(false)}>{w.large}</button>
+            </div>
+          </div>
+        )}
+        {format === 'xlsx' && <p className="pr-xlsx-note">{XW[locale].download} — {options.sections.filter(x => XLSX_SECTIONS.includes(x)).map(x => w.sections[x]).join(', ')}</p>}
+
+      <div ref={docRef} className={`pr-document ${showSeats ? '' : 'pr-no-seats'} ${grid ? 'is-grid' : ''} ${format === 'xlsx' ? 'is-hidden' : ''}`}
+          onClick={event => { if (!grid) return; const sheet = (event.target as HTMLElement).closest('.pr-sheet'); if (sheet) { setGrid(false); requestAnimationFrame(() => sheet.scrollIntoView({ block: 'start' })); } }}>
         {has('summary') && (
-          <section className="pr-sheet pr-summary">
+          <section className="pr-sheet pr-summary" data-section="summary">
             <p className="pr-kicker">ELARIO</p>
             <h1>{w.title}</h1>
             <p className="pr-couple">{couple}</p>
@@ -439,7 +482,7 @@ export default function SeatingPrintReport({
         )}
 
         {has('plan') && (
-          <section className="pr-sheet pr-plan">
+          <section className="pr-sheet pr-plan" data-section="plan">
             <header className="pr-section-head">
               <h2>{w.plan}</h2>
               <span className="pr-legend">
@@ -452,7 +495,7 @@ export default function SeatingPrintReport({
         )}
 
         {has('tables') && (
-          <section className="pr-sheet">
+          <section className="pr-sheet" data-section="tables">
             <header className="pr-section-head"><h2>{w.tables}</h2><span>{couple}</span></header>
             {data.tables.length === 0 ? <p className="pr-muted">{w.noTables}</p> : (
               <div className="pr-table-grid">
@@ -494,7 +537,7 @@ export default function SeatingPrintReport({
         )}
 
         {has('index') && indexPages.map((page, pageIndex) => (
-          <section className="pr-sheet" key={`ix-${pageIndex}`}>
+          <section className="pr-sheet" data-section="index" key={`ix-${pageIndex}`}>
             {pageIndex === 0 && <header className="pr-section-head"><h2>{w.index}</h2><span>{w.indexHint}</span></header>}
             <div className="pr-ix-cols">
               {page.map((col, colIndex) => (
@@ -536,20 +579,24 @@ export default function SeatingPrintReport({
           </section>
         )}
 
-        {has('tablecards') && tableCardPages.map((pair, pageIndex) => (
-          <section className="pr-sheet pr-cards pr-tablecards" key={`tc-${pageIndex}`} aria-label={w.tableCards}>
-            {pair.map(table => (
-              <div className="pr-tablecard" key={table.id}>
-                <p className="pr-tablecard-couple">{couple}</p>
-                <p className="pr-tablecard-name">{tableNo(table.name)}</p>
-                {date && <p className="pr-tablecard-date">{date.full}</p>}
+        {has('tablecards') && data.tables.map(table => (
+          <section className="pr-sheet pr-tent" data-section="tablecards" key={`tc-${table.id}`} aria-label={w.tableCards}>
+            {[true, false].map(flip => (
+              <div className={`pr-tent-half ${flip ? 'is-flipped' : ''}`} key={String(flip)}>
+                <TentArt />
+                <div className="pr-tent-text">
+                  <p className="pr-tent-kicker">{w.tableWord}</p>
+                  <p className="pr-tent-no">{tableNo(table.name)}</p>
+                  <p className="pr-tent-couple">{couple}</p>
+                </div>
               </div>
             ))}
+            <i className="pr-tent-fold" aria-hidden="true" />
           </section>
         ))}
 
         {has('placecards') && placeCardPages.map((cards, pageIndex) => (
-          <section className="pr-sheet pr-cards pr-placecards" key={`pc-${pageIndex}`} aria-label={w.placeCards}>
+          <section className="pr-sheet pr-cards pr-placecards" data-section="placecards" key={`pc-${pageIndex}`} aria-label={w.placeCards}>
             {cards.map(row => (
               <div className="pr-placecard" key={row.guest.id}>
                 <p className="pr-placecard-name">{placeName(row.guest)}</p>
@@ -561,11 +608,31 @@ export default function SeatingPrintReport({
           </section>
         ))}
       </div>
+      </main>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
+
+/** Style A: thin double arch with olive branches on both sides. */
+function TentArt() {
+  const leaf = (d: string) => <path d={d} fill="#d4dcc8" />;
+  return (
+    <svg className="pr-tent-art" viewBox="0 0 297 105" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <path d="M113 98 V42 A35.5 35.5 0 0 1 184 42 V98" fill="none" stroke="#b9975b" strokeWidth=".7" />
+      <path d="M117.5 98 V43 A31 31 0 0 1 179.5 43 V98" fill="none" stroke="#b9975b" strokeWidth=".3" />
+      <g fill="none" stroke="#8a9a7b" strokeWidth=".6" strokeLinecap="round">
+        <path d="M106 98 C92 84 90 66 98 48" />
+        {leaf('M98 56 c-7 -2 -10 -8 -9 -12 c6 1 9 7 9 12z')}{leaf('M97 68 c-8 0 -12 -5 -12 -9 c6 0 10 4 12 9z')}
+        {leaf('M99 80 c-7 1 -11 -3 -12 -7 c6 -1 10 3 12 7z')}{leaf('M103 91 c-6 2 -10 -1 -12 -5 c6 -1 10 1 12 5z')}
+        <path d="M191 98 C205 84 207 66 199 48" />
+        {leaf('M199 56 c7 -2 10 -8 9 -12 c-6 1 -9 7 -9 12z')}{leaf('M200 68 c8 0 12 -5 12 -9 c-6 0 -10 4 -12 9z')}
+        {leaf('M198 80 c7 1 11 -3 12 -7 c-6 -1 -10 3 -12 7z')}{leaf('M194 91 c6 2 10 -1 12 -5 c-6 -1 -10 1 -12 5z')}
+      </g>
+    </svg>
+  );
+}
 
 function Segment<T extends string>({ label, value, items, onChange }: {
   label: string; value: T; items: [T, string][]; onChange: (value: T) => void;
