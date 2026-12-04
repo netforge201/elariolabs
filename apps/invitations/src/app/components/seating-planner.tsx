@@ -691,6 +691,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
   }, []);
 
   const [mode, setMode] = useState<'list' | 'canvas'>('canvas');
+  const [findQuery, setFindQuery] = useState('');
   useEffect(() => {
     try {
       const saved = localStorage.getItem('sp-mode');
@@ -1308,6 +1309,30 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
     });
   }
 
+  /** "Where does X sit?": selects the table and brings it into view in either mode. */
+  function revealGuest(guestId: string) {
+    const location = guestLocations.get(guestId);
+    if (!location) { showNotice('error', locale === 'ru' ? `${guestName(guestId)} — без места` : locale === 'az' ? `${guestName(guestId)} — yersizdir` : `${guestName(guestId)} has no seat`); return; }
+    setSelectedId(location.tableId);
+    setSelectedIds([location.tableId]);
+    setSelectedSeat(location.seatId);
+    setFindQuery('');
+    if (mode === 'canvas') {
+      const table = plan.objects.find(item => item.id === location.tableId);
+      if (table) {
+        const z = Math.max(zoom, 0.9);
+        setZoom(z);
+        setPan({ x: 600 - (table.x + table.width / 2) * z, y: 400 - (table.y + table.height / 2) * z });
+      }
+    } else {
+      const card = document.getElementById(`sl-table-${location.tableId}`);
+      card?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card?.classList.add('is-found');
+      window.setTimeout(() => card?.classList.remove('is-found'), 2000);
+    }
+    showNotice('ok', `${guestName(guestId)} → ${location.tableName}, ${locale === 'ru' ? 'место' : locale === 'az' ? 'yer' : 'seat'} ${location.seatNumber}`);
+  }
+
   function setVenueSize(width: number, height: number) {
     updatePlan({
       ...plan,
@@ -1418,6 +1443,10 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
           >
             {locale === 'ru' ? 'Экспорт' : locale === 'az' ? 'İxrac' : 'Export'}
           </button>
+          <a className="sp-export-button" href="/dashboard/seating/find" target="_blank" rel="noreferrer"
+            title={locale === 'ru' ? 'Страница для телефона в день свадьбы' : locale === 'az' ? 'Toy günü telefon üçün səhifə' : 'Phone page for the wedding day'}>
+            📱 {locale === 'ru' ? 'Где сидит' : locale === 'az' ? 'Harada oturur' : 'Find seat'}
+          </a>
           <button className="sp-primary" onClick={() => save()} disabled={saving || saved}>{saving ? t.saving : t.save}</button>
         </div>
       </header>
@@ -1437,6 +1466,28 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
           );
         })()}
         <span className="sp-modebar-stat">{locale === 'ru' ? 'Без места' : locale === 'az' ? 'Yersiz' : 'Unseated'}: <b>{unassigned.filter(g => !g.declined).reduce((sum, g) => sum + (g.size ?? 1), 0)}</b></span>
+        <div className="sp-find">
+          <input type="search" value={findQuery} onChange={e => setFindQuery(e.target.value)}
+            placeholder={locale === 'ru' ? 'Где сидит…?' : locale === 'az' ? 'Harada oturur…?' : 'Where is…?'} aria-label="find guest" />
+          {findQuery.trim().length > 0 && (() => {
+            const q = normalizeSearch(findQuery.trim());
+            const hits = guests.filter(g => normalizeSearch(g.name).includes(q)).slice(0, 8);
+            return (
+              <ul className="sp-find-list">
+                {hits.length === 0 && <li className="sp-muted">—</li>}
+                {hits.map(g => {
+                  const loc = guestLocations.get(g.id);
+                  return (
+                    <li key={g.id}><button type="button" onClick={() => revealGuest(g.id)}>
+                      <span>{g.name}</span>
+                      <b className={loc ? '' : 'is-none'}>{loc ? loc.tableName : (locale === 'ru' ? 'без места' : locale === 'az' ? 'yersiz' : 'no seat')}</b>
+                    </button></li>
+                  );
+                })}
+              </ul>
+            );
+          })()}
+        </div>
         <div className="sp-modebar-actions">
           <button type="button" onClick={undo} disabled={!past.length} title="Ctrl+Z"><UndoIcon className="w-3.5 h-3.5 inline-block" /> {t.undo}</button>
           <button type="button" onClick={redo} disabled={!future.length} title="Ctrl+Shift+Z"><RedoIcon className="w-3.5 h-3.5 inline-block" /> {t.redo}</button>

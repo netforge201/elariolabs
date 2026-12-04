@@ -132,7 +132,7 @@ export default function SeatingListMode({ plan, guests, locale, onChange, onNoti
             const tone = people > cap ? 'over' : people >= cap - 1 ? 'near' : 'ok';
             const here = guests.filter(g => seatedAt.get(g.id) === t.id).sort((a, b) => natural.compare(a.name, b.name));
             return (
-              <div key={t.id} role="button" tabIndex={0}
+              <div key={t.id} id={`sl-table-${t.id}`} role="button" tabIndex={0}
                 className={`sl-table ${selected.size ? 'is-target' : ''} ${dropOn === t.id ? 'is-drop' : ''}`}
                 onClick={() => seat([...selected], t.id)}
                 onKeyDown={e => { if (e.key === 'Enter') seat([...selected], t.id); }}

@@ -4627,3 +4627,11 @@ body.sp-guest-dragging, body.sp-guest-dragging * { cursor: grabbing !important; 
 .sl-declined summary { cursor:pointer; padding:6px 2px; }
 .sl-guest.is-declined { color:#a39a94; text-decoration:line-through; }
 .sl-declined-tag { color:#c0392b; font-weight:600; }
+.sp-find { position:relative; }
+.sp-find input { width:220px; height:34px; padding:0 10px; border:1px solid #e9e5e1; border-radius:8px; font-size:13px; background:#fff; }
+.sp-find-list { position:absolute; z-index:30; top:38px; left:0; width:280px; max-height:320px; overflow:auto; background:#fff; border:1px solid #e9e5e1; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.1); padding:4px; list-style:none; margin:0; }
+.sp-find-list button { width:100%; display:flex; justify-content:space-between; gap:10px; padding:8px 10px; border-radius:7px; font-size:13px; text-align:left; }
+.sp-find-list button:hover { background:#f6f0fa; }
+.sp-find-list b { color:#5b3f73; white-space:nowrap; }
+.sp-find-list b.is-none { color:#a39a94; font-weight:400; }
+.sl-table.is-found { border-color:#7a5b94; box-shadow:0 0 0 4px rgba(122,91,148,.25); }
