@@ -23,6 +23,9 @@ export type InvitationData = {
   music?: string | null;
   musicUpload?: UploadedMusic | null;
   musicVolume?: number | null;
+  /** One item per line: "18:00 Guests arrive". */
+  program?: string | null;
+  dressCode?: string | null;
 };
 
 /** This guest's RSVP. Present only on personal invitations where the couple switched RSVP on. */
@@ -102,12 +105,22 @@ export type InvitationModel = {
   inviteLine: string;
   tableLabel: string | null;
   seatNumber: number | null;
+  program: { time: string | null; title: string }[];
+  dressCode: string | null;
 };
 
 const clean = (value: string | null | undefined) => (value && value.trim() ? value.trim() : null);
 
 function initial(name: string) {
   return name.trim().charAt(0).toLocaleUpperCase() || '·';
+}
+
+/** "18:00 — Guests arrive" / "18:00 Guests arrive" / "Guests arrive" → items. */
+export function parseProgram(text: string | null | undefined) {
+  return (text ?? '').split('\n').map(line => line.trim()).filter(Boolean).slice(0, 20).map(line => {
+    const m = line.match(/^(\d{1,2}[:.]\d{2})\s*[-–—:]?\s*(.*)$/);
+    return m ? { time: m[1].replace('.', ':'), title: m[2] || '' } : { time: null, title: line };
+  });
 }
 
 export function buildModel(data: InvitationData, guest?: GuestInfo | null): InvitationModel {
@@ -146,5 +159,7 @@ export function buildModel(data: InvitationData, guest?: GuestInfo | null): Invi
     inviteLine: formatInviteLine(guest?.withFamily, locale, guest?.companion),
     tableLabel: guest?.tableName ? formatTableLabel(guest.tableName, locale) : null,
     seatNumber: guest?.seatNumber ?? null,
+    program: parseProgram(data.program),
+    dressCode: clean(data.dressCode),
   };
 }

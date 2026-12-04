@@ -886,3 +886,13 @@ html:has(.inv-mode-live.inv-t-minimal), html:has(.inv-mode-live.inv-t-minimal) b
 .inv-cover-cta::after { animation-duration: .9s; }
 .inv-table p { text-align: center; }
 .inv-hvenue strong { font-size: 17px; }
+
+/* Programme of the day + dress code (optional) */
+.inv-program-list { list-style:none; margin:0 auto; padding:0; max-width:26em; display:grid; gap:0; }
+.inv-program-list li { display:grid; grid-template-columns:4.2em 1fr; gap:14px; align-items:baseline; padding:12px 0; border-bottom:1px solid var(--line); text-align:left; font-family:var(--f-serif); font-size:clamp(1.02rem,4cqi,1.18rem); }
+.inv-program-list li:last-child { border-bottom:0; }
+.inv-program-list time { color:var(--accent); font-weight:600; font-variant-numeric:lining-nums tabular-nums; }
+.inv-program-list li span:only-child { grid-column:1 / -1; }
+.inv-dress { margin:26px auto 0; max-width:30em; }
+.inv-dress-label { color:var(--muted); font-size:10px; font-weight:600; letter-spacing:.2em; text-transform:uppercase; margin:0 0 6px; }
+.inv-dress-text { margin:0; font-family:var(--f-serif); font-size:clamp(1.02rem,4cqi,1.18rem); line-height:1.7; white-space:pre-line; }

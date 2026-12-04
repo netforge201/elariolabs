@@ -382,3 +382,10 @@ export function resolveMusicSource(
 export function displayName(filename: string) {
   return filename.replace(/\.[a-z0-9]{2,5}$/i, '') || filename;
 }
+
+/** Optional extras the couple may add: a programme of the day (one "18:00 Title" per line) and a dress code. */
+export function readExtras(theme: Record<string, unknown> | null | undefined) {
+  const t = theme ?? {};
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v : null);
+  return { program: text(t.program), dressCode: text(t.dressCode) };
+}

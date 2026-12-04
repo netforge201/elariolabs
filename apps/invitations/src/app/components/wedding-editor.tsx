@@ -34,6 +34,8 @@ type Wedding = {
   music?: string | null;
   musicUpload?: UploadedMusic | null;
   musicVolume?: number | null;
+  program?: string | null;
+  dressCode?: string | null;
   isPublished: boolean;
 };
 
@@ -57,6 +59,8 @@ type FormState = {
   /** Kept even while a built-in track is selected, so switching back is instant. */
   musicUpload: UploadedMusic | null;
   musicVolume: number;
+  program: string;
+  dressCode: string;
 };
 
 type Step = 'details' | 'content' | 'design' | 'music';
@@ -75,6 +79,7 @@ const dict = {
     language: 'Invitation language', languageHint: 'All invitation text, dates and buttons use this language.',
     languages: { az: 'Azerbaijani', ru: 'Russian', en: 'English' },
     welcome: 'Welcome message', welcomeHint: 'Leave empty to use the default text shown in the preview.',
+    programTitle: 'Programme of the day', programPh: '17:30 Guests arrive\n18:00 Ceremony\n19:00 Dinner', programHint: 'Optional. One item per line: time, then what happens. Empty → the section is hidden.', dressTitle: 'Dress code', dressPh: 'Evening wear, pastel colours', dressHint: 'Optional. Empty → not shown.',
     story: 'Your story', storyHint: 'Optional. Appears as its own section — line breaks are kept.',
     photo: 'Couple photo', photoHint: 'Use a vertical (portrait) photo. Cinema shows it full-screen on phones and as a portrait panel on wide screens; Ivory and Linen show it as a portrait.',
     upload: 'Upload a photo', uploadSub: 'JPG, PNG or WebP · resized automatically', replace: 'Replace', remove: 'Remove',
@@ -121,6 +126,7 @@ const dict = {
     language: 'Язык приглашения', languageHint: 'Весь текст, даты и кнопки приглашения будут на этом языке.',
     languages: { az: 'Азербайджанский', ru: 'Русский', en: 'Английский' },
     welcome: 'Приветствие', welcomeHint: 'Оставьте пустым, чтобы использовать текст по умолчанию из предпросмотра.',
+    programTitle: 'Программа дня', programPh: '17:30 Сбор гостей\n18:00 Церемония\n19:00 Банкет', programHint: 'Необязательно. По одному пункту в строке: время, затем что происходит. Пусто — раздел не показывается.', dressTitle: 'Дресс-код', dressPh: 'Вечерний стиль, пастельные тона', dressHint: 'Необязательно. Пусто — не показывается.',
     story: 'Ваша история', storyHint: 'Необязательно. Появится отдельным разделом, переносы строк сохраняются.',
     photo: 'Фото пары', photoHint: 'Используйте вертикальное фото. В «Синема» оно на весь экран телефона и вертикальной панелью на широких экранах; в «Слоновой кости» и «Льне» — портретом.',
     upload: 'Загрузить фото', uploadSub: 'JPG, PNG или WebP · размер оптимизируется', replace: 'Заменить', remove: 'Удалить',
@@ -167,6 +173,7 @@ const dict = {
     language: 'Dəvətnamənin dili', languageHint: 'Dəvətnamənin bütün mətni, tarixləri və düymələri bu dildə olacaq.',
     languages: { az: 'Azərbaycan dili', ru: 'Rus dili', en: 'İngilis dili' },
     welcome: 'Salamlama mətni', welcomeHint: 'Boş saxlasanız, önbaxışdakı standart mətn istifadə olunacaq.',
+    programTitle: 'Günün proqramı', programPh: '17:30 Qonaqların gəlişi\n18:00 Mərasim\n19:00 Ziyafət', programHint: 'İstəyə bağlı. Hər sətirdə bir bənd: əvvəl saat, sonra nə baş verir. Boş olsa, bölmə görünmür.', dressTitle: 'Geyim tərzi', dressPh: 'Axşam geyimi, pastel rənglər', dressHint: 'İstəyə bağlı. Boş olsa, görünmür.',
     story: 'Sizin hekayəniz', storyHint: 'İstəyə bağlı. Ayrıca bölmə kimi görünür, sətir keçidləri saxlanılır.',
     photo: 'Cütlüyün şəkli', photoHint: 'Şaquli (portret) şəkil istifadə edin. «Kino»da telefonda tam ekran, geniş ekranda şaquli panel kimi; «Fil sümüyü» və «Kətan»da portret kimi göstərilir.',
     upload: 'Şəkil yükləyin', uploadSub: 'JPG, PNG və ya WebP · ölçü avtomatik optimallaşdırılır', replace: 'Dəyiş', remove: 'Sil',
@@ -309,6 +316,8 @@ function initialForm(w: Wedding | null): FormState {
     music: w ? resolveMusic(w.music) : DEFAULT_TRACK,
     musicUpload: w?.musicUpload ?? null,
     musicVolume: typeof w?.musicVolume === 'number' ? w.musicVolume : DEFAULT_VOLUME,
+    program: w?.program ?? '',
+    dressCode: w?.dressCode ?? '',
   };
 }
 
@@ -500,6 +509,8 @@ export default function WeddingEditor({
     music: form.music,
     musicUpload: form.musicUpload,
     musicVolume: form.musicVolume,
+    program: form.program || null,
+    dressCode: form.dressCode || null,
   }), [form, wedding?.slug, wedding?.timezone]);
 
   function handleImageUpload(file: File) {
@@ -547,6 +558,8 @@ export default function WeddingEditor({
         venueAddress: f.venueAddress || null,
         welcomeText: f.welcomeText || null,
         story: f.story || null,
+        program: f.program.trim() || null,
+        dressCode: f.dressCode.trim() || null,
         coverImage: f.coverImage || null,
       });
       let payload: Record<string, unknown> = toPayload(form);
@@ -899,6 +912,19 @@ export default function WeddingEditor({
                     <span className="inv-sr">{t.story}</span>
                     <textarea rows={7} value={form.story} onChange={e => update('story', e.target.value)} maxLength={10000} />
                     <small>{t.storyHint}</small>
+                  </label>
+                </fieldset>
+                <fieldset className="st-group">
+                  <legend>{t.programTitle}</legend>
+                  <label className="st-field">
+                    <span className="inv-sr">{t.programTitle}</span>
+                    <textarea rows={5} value={form.program} onChange={e => update('program', e.target.value)} maxLength={2000} placeholder={t.programPh} />
+                    <small>{t.programHint}</small>
+                  </label>
+                  <label className="st-field">
+                    <span>{t.dressTitle}</span>
+                    <input value={form.dressCode} onChange={e => update('dressCode', e.target.value)} maxLength={300} placeholder={t.dressPh} />
+                    <small>{t.dressHint}</small>
                   </label>
                 </fieldset>
                 <fieldset className="st-group">

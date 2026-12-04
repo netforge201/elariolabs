@@ -328,6 +328,29 @@ export function Countdown({ m }: SectionProps) {
   );
 }
 
+export function Program({ m }: SectionProps) {
+  const headingId = useId();
+  if (!m.program.length && !m.dressCode) return null;
+  return (
+    <Reveal className="inv-section inv-program">
+      <section aria-labelledby={headingId}>
+        {m.program.length > 0 && <>
+          <SectionHeading id={headingId}>{m.t.program}</SectionHeading>
+          <ol className="inv-program-list">
+            {m.program.map((item, i) => (
+              <li key={i}>{item.time && <time>{item.time}</time>}<span>{item.title}</span></li>
+            ))}
+          </ol>
+        </>}
+        {m.dressCode && <div className="inv-dress">
+          {m.program.length > 0 ? <p className="inv-dress-label">{m.t.dressCode}</p> : <SectionHeading id={headingId}>{m.t.dressCode}</SectionHeading>}
+          <p className="inv-dress-text">{m.dressCode}</p>
+        </div>}
+      </section>
+    </Reveal>
+  );
+}
+
 export function Story({ m }: SectionProps) {
   const headingId = useId();
   if (!m.story) return null;

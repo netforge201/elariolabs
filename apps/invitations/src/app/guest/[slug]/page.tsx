@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { db } from '@/lib/db';
 import PublicInvitation from '@/app/components/public-invitation';
 import { normalizeSeatingPlan } from '@/lib/seating-types';
-import { invitationTemplate, readMusicSettings } from '@/app/components/invitation/catalog';
+import { invitationTemplate, readMusicSettings, readExtras } from '@/app/components/invitation/catalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -144,6 +144,7 @@ export default async function GuestInvitationPage({ params }: Props) {
         template: invitationTemplate(wedding, guest.template),
         coverImage: typeof theme.coverImage === 'string' ? theme.coverImage : null,
         ...readMusicSettings(theme),
+          ...readExtras(theme),
         timezone: wedding.timezone,
       }}
     />

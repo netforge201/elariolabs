@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import WeddingEditor from '@/app/components/wedding-editor';
 import DashboardShell from '@/app/components/dashboard-shell';
 import { getDashboardLocale } from '@/lib/dashboard-locale';
-import { readMusicSettings } from '@/app/components/invitation/catalog';
+import { readMusicSettings, readExtras } from '@/app/components/invitation/catalog';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +38,7 @@ export default async function StudioPage() {
           eventDate: wedding.eventDate?.toISOString() ?? null,
           coverImage: typeof theme.coverImage === 'string' ? theme.coverImage : null,
           ...readMusicSettings(theme),
+          ...readExtras(theme),
         } : null}
       />
     </DashboardShell>

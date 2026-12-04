@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { currentInvitationAccount, sameOrigin } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { DESIGN_MODES, MUSIC_CHOICES, MUSIC_UPLOAD, readMusicSettings } from '@/app/components/invitation/catalog';
+import { DESIGN_MODES, MUSIC_CHOICES, MUSIC_UPLOAD, readExtras, readMusicSettings } from '@/app/components/invitation/catalog';
 import { pruneMusicFiles } from '@/lib/music-files';
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +26,8 @@ const weddingSchema = z.object({
   // Only the id is trusted from the client; name/type/size come from the stored file.
   musicUpload: z.object({ id: z.string().uuid() }).nullable().optional(),
   musicVolume: z.number().min(0).max(1).optional(),
+  program: z.string().max(2000).nullable().optional(),
+  dressCode: z.string().max(300).nullable().optional(),
   isPublished: z.boolean().optional(),
 });
 
@@ -43,6 +45,7 @@ function themeFields(theme: Theme) {
   return {
     coverImage: typeof theme.coverImage === 'string' ? theme.coverImage : null,
     ...readMusicSettings(theme),
+    ...readExtras(theme),
   };
 }
 
@@ -138,7 +141,7 @@ export async function POST(request: NextRequest) {
   }
 
   const data = parsed.data;
-  const theme: Theme = { ...(data.coverImage && { coverImage: data.coverImage }) };
+  const theme: Theme = { ...(data.coverImage && { coverImage: data.coverImage }), ...(data.program && { program: data.program }), ...(data.dressCode && { dressCode: data.dressCode }) };
   const musicError = await applyMusic(theme, data, account.id);
   if (musicError) return NextResponse.json(musicError, { status: 400 });
   if (theme.music === null) delete theme.music;
@@ -243,10 +246,12 @@ export async function PATCH(request: NextRequest) {
   const existingTheme = themeOf(existing.theme);
   const previousUpload = readMusicSettings(existingTheme).musicUpload?.id ?? null;
 
-  const themeChanged = data.coverImage !== undefined || MUSIC_KEYS.some(key => data[key] !== undefined);
+  const themeChanged = data.coverImage !== undefined || data.program !== undefined || data.dressCode !== undefined || MUSIC_KEYS.some(key => data[key] !== undefined);
   const nextTheme: Theme = {
     ...existingTheme,
     ...(data.coverImage !== undefined && { coverImage: data.coverImage }),
+    ...(data.program !== undefined && { program: data.program }),
+    ...(data.dressCode !== undefined && { dressCode: data.dressCode }),
   };
   const musicError = await applyMusic(nextTheme, data, account.id);
   if (musicError) {
