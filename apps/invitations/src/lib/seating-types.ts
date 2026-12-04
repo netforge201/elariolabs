@@ -64,6 +64,8 @@ export type SeatingGuest = {
   name: string;
   /** Seats this invitation takes (family, spouse). Defaults to 1. */
   size?: number;
+  /** Answered "not coming" in RSVP: never auto-seated, flagged when seated. */
+  declined?: boolean;
 };
 
 export function createEmptySeatingPlan(): SeatingPlanV2 {

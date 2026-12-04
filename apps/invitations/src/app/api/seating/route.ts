@@ -98,8 +98,15 @@ export async function PATCH(request: NextRequest) {
   const guestIds = assignments.map(item => item.guestId);
   const seatIds = assignments.map(item => item.seatId);
 
-  if (new Set(guestIds).size !== guestIds.length) {
-    return NextResponse.json({ error: 'A guest can only occupy one seat.' }, { status: 400 });
+  // A family may fill several chairs, but only at one table and at most 20.
+  const tablesByGuest = new Map<string, Set<string>>();
+  for (const item of assignments) {
+    const set = tablesByGuest.get(item.guestId) ?? new Set<string>();
+    set.add(item.seatId.replace(/-seat-\d+$/, ''));
+    tablesByGuest.set(item.guestId, set);
+  }
+  if ([...tablesByGuest.values()].some(set => set.size > 1) || guestIds.length - tablesByGuest.size > 20 * tablesByGuest.size) {
+    return NextResponse.json({ error: 'A guest can only sit at one table.' }, { status: 400 });
   }
   if (new Set(seatIds).size !== seatIds.length) {
     return NextResponse.json({ error: 'A seat can only contain one guest.' }, { status: 400 });
@@ -122,9 +129,9 @@ export async function PATCH(request: NextRequest) {
 
   if (guestIds.length) {
     const count = await db.invitationGuest.count({
-      where: { weddingId: wedding.id, id: { in: guestIds } },
+      where: { weddingId: wedding.id, id: { in: [...tablesByGuest.keys()] } },
     });
-    if (count !== guestIds.length) {
+    if (count !== tablesByGuest.size) {
       return NextResponse.json({ error: 'Invalid guest assignment.' }, { status: 400 });
     }
   }

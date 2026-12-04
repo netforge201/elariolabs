@@ -4622,3 +4622,8 @@ body.sp-guest-dragging, body.sp-guest-dragging * { cursor: grabbing !important; 
   .sp-mode-toggle { display:none; }
   .sp-modebar-actions { margin-left:0; }
 }
+.sp-declined-btn { padding:7px 12px; border-radius:8px; border:1px solid #efc6c0; background:#fff5f3; color:#a6403a; font-size:12px; font-weight:600; }
+.sl-declined { margin-top:10px; font-size:13px; color:#8d8580; }
+.sl-declined summary { cursor:pointer; padding:6px 2px; }
+.sl-guest.is-declined { color:#a39a94; text-decoration:line-through; }
+.sl-declined-tag { color:#c0392b; font-weight:600; }

@@ -7,9 +7,9 @@ import { assignGuestToTable, isTableObject, locateSeat, tableCapacity, unassignG
 type Locale = 'az' | 'ru' | 'en';
 
 const copy = {
-  ru: { search: 'Поиск гостя', all: 'Все', groom: 'Жених', bride: 'Невеста', shared: 'Общие', unseated: 'Без места', people: 'чел.', allSeated: 'Все гости рассажены', hint: 'Отметьте гостей и нажмите на стол — или перетащите', picked: (n: number) => `Выбрано: ${n}. Нажмите на стол`, empty: 'Пусто', noTables: 'Столов пока нет. Добавьте их в режиме «Чертёж».', full: (t: string) => `За столом «${t}» нет свободных стульев`, over: (t: string, p: number, c: number) => `За столом «${t}» будет ${p} чел. при ${c} местах. Всё равно посадить?`, remove: 'Убрать со стола', clear: 'Снять выбор', selectAll: 'Выбрать всех показанных' },
-  az: { search: 'Qonaq axtar', all: 'Hamısı', groom: 'Bəy', bride: 'Gəlin', shared: 'Ümumi', unseated: 'Yersiz', people: 'nəf.', allSeated: 'Bütün qonaqlar yerləşdirilib', hint: 'Qonaqları seçib masaya basın — və ya sürüşdürün', picked: (n: number) => `Seçilib: ${n}. Masaya basın`, empty: 'Boş', noTables: 'Hələ masa yoxdur. «Plan» rejimində əlavə edin.', full: (t: string) => `«${t}» masasında boş stul yoxdur`, over: (t: string, p: number, c: number) => `«${t}» masasında ${c} yerə ${p} nəfər olacaq. Yenə də oturdulsun?`, remove: 'Masadan götür', clear: 'Seçimi ləğv et', selectAll: 'Göstərilənlərin hamısını seç' },
-  en: { search: 'Search guests', all: 'All', groom: 'Groom', bride: 'Bride', shared: 'Shared', unseated: 'Unseated', people: 'ppl', allSeated: 'Everyone is seated', hint: 'Tick guests and click a table — or drag them', picked: (n: number) => `${n} selected. Click a table`, empty: 'Empty', noTables: 'No tables yet. Add them in Plan mode.', full: (t: string) => `No free chairs at “${t}”`, over: (t: string, p: number, c: number) => `“${t}” will have ${p} people for ${c} seats. Seat anyway?`, remove: 'Remove from table', clear: 'Clear selection', selectAll: 'Select all shown' },
+  ru: { declined: 'Отказались', declinedTag: 'отказ', search: 'Поиск гостя', all: 'Все', groom: 'Жених', bride: 'Невеста', shared: 'Общие', unseated: 'Без места', people: 'чел.', allSeated: 'Все гости рассажены', hint: 'Отметьте гостей и нажмите на стол — или перетащите', picked: (n: number) => `Выбрано: ${n}. Нажмите на стол`, empty: 'Пусто', noTables: 'Столов пока нет. Добавьте их в режиме «Чертёж».', full: (t: string) => `За столом «${t}» нет свободных стульев`, over: (t: string, p: number, c: number) => `За столом «${t}» будет ${p} чел. при ${c} местах. Всё равно посадить?`, remove: 'Убрать со стола', clear: 'Снять выбор', selectAll: 'Выбрать всех показанных' },
+  az: { declined: 'İmtina edənlər', declinedTag: 'imtina', search: 'Qonaq axtar', all: 'Hamısı', groom: 'Bəy', bride: 'Gəlin', shared: 'Ümumi', unseated: 'Yersiz', people: 'nəf.', allSeated: 'Bütün qonaqlar yerləşdirilib', hint: 'Qonaqları seçib masaya basın — və ya sürüşdürün', picked: (n: number) => `Seçilib: ${n}. Masaya basın`, empty: 'Boş', noTables: 'Hələ masa yoxdur. «Plan» rejimində əlavə edin.', full: (t: string) => `«${t}» masasında boş stul yoxdur`, over: (t: string, p: number, c: number) => `«${t}» masasında ${c} yerə ${p} nəfər olacaq. Yenə də oturdulsun?`, remove: 'Masadan götür', clear: 'Seçimi ləğv et', selectAll: 'Göstərilənlərin hamısını seç' },
+  en: { declined: 'Declined', declinedTag: 'declined', search: 'Search guests', all: 'All', groom: 'Groom', bride: 'Bride', shared: 'Shared', unseated: 'Unseated', people: 'ppl', allSeated: 'Everyone is seated', hint: 'Tick guests and click a table — or drag them', picked: (n: number) => `${n} selected. Click a table`, empty: 'Empty', noTables: 'No tables yet. Add them in Plan mode.', full: (t: string) => `No free chairs at “${t}”`, over: (t: string, p: number, c: number) => `“${t}” will have ${p} people for ${c} seats. Seat anyway?`, remove: 'Remove from table', clear: 'Clear selection', selectAll: 'Select all shown' },
 };
 
 const natural = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -42,12 +42,13 @@ export default function SeatingListMode({ plan, guests, locale, onChange, onNoti
 
   const needle = query.trim().toLocaleLowerCase();
   const unseated = guests
-    .filter(g => !seatedAt.has(g.id))
+    .filter(g => !seatedAt.has(g.id) && !g.declined)
     .filter(g => (!side || sideOf(g.id) === side) && (!needle || g.name.toLocaleLowerCase().includes(needle)))
     .sort((a, b) => natural.compare(a.name, b.name));
-  const unseatedPeople = guests.filter(g => !seatedAt.has(g.id)).reduce((s, g) => s + (g.size ?? 1), 0);
+  const declinedFree = guests.filter(g => g.declined && !seatedAt.has(g.id)).sort((a, b) => natural.compare(a.name, b.name));
+  const unseatedPeople = guests.filter(g => !seatedAt.has(g.id) && !g.declined).reduce((s, g) => s + (g.size ?? 1), 0);
 
-  const peopleAt = (tableId: string) => guests.filter(g => seatedAt.get(g.id) === tableId).reduce((s, g) => s + (g.size ?? 1), 0);
+  const peopleAt = (tableId: string) => guests.filter(g => seatedAt.get(g.id) === tableId && !g.declined).reduce((s, g) => s + (g.size ?? 1), 0);
 
   function seat(ids: string[], tableId: string) {
     const table = tables.find(t => t.id === tableId);
@@ -112,6 +113,12 @@ export default function SeatingListMode({ plan, guests, locale, onChange, onNoti
               <SideTag id={g.id} />
             </label>
           ))}
+          {declinedFree.length > 0 && (
+            <details className="sl-declined">
+              <summary>{c.declined} ({declinedFree.length})</summary>
+              {declinedFree.map(g => <div key={g.id} className="sl-guest is-declined" draggable onDragStart={dragStart(g.id)}><span className="sl-name">{g.name}</span></div>)}
+            </details>
+          )}
         </div>
       </aside>
 
@@ -140,7 +147,7 @@ export default function SeatingListMode({ plan, guests, locale, onChange, onNoti
                 {here.length === 0 ? <p className="sl-muted">{c.empty}</p> : here.map(g => (
                   <div key={g.id} className="sl-seated" draggable onDragStart={dragStart(g.id)} onClick={e => e.stopPropagation()}>
                     <SideTag id={g.id} />
-                    <span className="sl-name">{g.name}{(g.size ?? 1) > 1 && <em> ({g.size})</em>}</span>
+                    <span className="sl-name">{g.name}{(g.size ?? 1) > 1 && <em> ({g.size})</em>}{g.declined && <b className="sl-declined-tag"> · {c.declinedTag}</b>}</span>
                     <button type="button" aria-label={`${c.remove}: ${g.name}`} title={c.remove}
                       onClick={() => onChange(unassignGuest(plan, g.id))}>×</button>
                   </div>

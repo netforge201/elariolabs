@@ -67,10 +67,42 @@ export type AssignResult =
   | { ok: true; plan: SeatingPlanV2; seatId: string; changed: boolean }
   | { ok: false; reason: 'table-full' | 'seat-occupied' | 'invalid-seat' | 'invalid-table' | 'unknown-guest' };
 
-function withGuestAt(plan: SeatingPlanV2, guestId: string, seatId: string): SeatingPlanV2 {
+/**
+ * Seats a guest's whole party (size chairs) at the table of `seatId`, starting there and
+ * taking the next free chairs around the table. Fewer free chairs → as many as there are.
+ */
+function withGuestAt(plan: SeatingPlanV2, guestId: string, seatId: string, size = 1): SeatingPlanV2 {
   const assignments: SeatingAssignment[] = plan.assignments.filter(item => item.guestId !== guestId);
-  assignments.push({ seatId, guestId });
+  const loc = locateSeat(plan, seatId);
+  const seats = [seatId];
+  if (loc && size > 1) {
+    const cap = tableCapacity(loc.table);
+    const taken = new Set(assignments.map(item => item.seatId));
+    for (let step = 1; step < cap && seats.length < size; step++) {
+      const id = seatIdFor(loc.table.id, (loc.index + step) % cap);
+      if (!taken.has(id)) seats.push(id);
+    }
+  }
+  for (const id of seats) assignments.push({ seatId: id, guestId });
   return { ...plan, assignments };
+}
+
+const sizeIn = (guests: SeatingGuest[] | undefined, id: string) => Math.max(1, guests?.find(g => g.id === id)?.size ?? 1);
+
+/** Best first chair for a party: the start of a free run long enough, else the longest run. */
+function bestStart(plan: SeatingPlanV2, table: SeatingObject, size: number, ignoreGuest?: string) {
+  const cap = tableCapacity(table);
+  const taken = new Set(plan.assignments.filter(item => item.guestId !== ignoreGuest).map(item => item.seatId));
+  const free = (i: number) => !taken.has(seatIdFor(table.id, i % cap));
+  let best = -1, bestLen = 0;
+  for (let i = 0; i < cap; i++) {
+    if (!free(i)) continue;
+    let len = 0;
+    while (len < cap && free(i + len)) len++;
+    if (len >= size) return i;
+    if (len > bestLen) { best = i; bestLen = len; }
+  }
+  return best;
 }
 
 /**
@@ -90,7 +122,7 @@ export function assignGuestToSeat(
   if (occupant && occupant.guestId === guestId) return { ok: true, plan, seatId, changed: false };
   if (occupant) return { ok: false, reason: 'seat-occupied' };
 
-  return { ok: true, plan: withGuestAt(plan, guestId, seatId), seatId, changed: true };
+  return { ok: true, plan: withGuestAt(plan, guestId, seatId, sizeIn(guests, guestId)), seatId, changed: true };
 }
 
 /**
@@ -107,16 +139,17 @@ export function assignGuestToTable(
   const table = plan.objects.find(item => item.id === tableId);
   if (!table || !isTableObject(table)) return { ok: false, reason: 'invalid-table' };
 
-  const current = plan.assignments.find(item => item.guestId === guestId);
-  if (current && locateSeat(plan, current.seatId)?.table.id === tableId) {
-    return { ok: true, plan, seatId: current.seatId, changed: false };
+  const size = sizeIn(guests, guestId);
+  const mine = plan.assignments.filter(item => item.guestId === guestId);
+  if (mine.length && mine.every(item => locateSeat(plan, item.seatId)?.table.id === tableId) && mine.length >= size) {
+    return { ok: true, plan, seatId: mine[0].seatId, changed: false };
   }
 
-  const index = findFreeSeatIndex(plan, table);
+  const index = bestStart(plan, table, size, guestId);
   if (index < 0) return { ok: false, reason: 'table-full' };
 
   const seatId = seatIdFor(table.id, index);
-  return { ok: true, plan: withGuestAt(plan, guestId, seatId), seatId, changed: true };
+  return { ok: true, plan: withGuestAt(plan, guestId, seatId, size), seatId, changed: true };
 }
 
 export function unassignGuest(plan: SeatingPlanV2, guestId: string): SeatingPlanV2 {
@@ -233,7 +266,8 @@ export function validateSeatingPlan(plan: SeatingPlanV2, guests: SeatingGuest[])
   }
 
   for (const [guestId, seatIds] of guestSeats) {
-    if (seatIds.length > 1) {
+    const tablesOf = new Set(seatIds.map(id => parseSeatId(id)?.objectId));
+    if (seatIds.length > sizeIn(guests, guestId) || tablesOf.size > 1) {
       issues.push({ code: 'duplicate-guest', severity: 'error', guestIds: [guestId], seatIds });
     }
   }
@@ -310,15 +344,18 @@ export function validateSeatingPlan(plan: SeatingPlanV2, guests: SeatingGuest[])
 export function repairAssignments(plan: SeatingPlanV2, guests: SeatingGuest[]) {
   const guestIds = new Set(guests.map(guest => guest.id));
   const usedSeats = new Set<string>();
-  const usedGuests = new Set<string>();
+  const usedGuests = new Map<string, { n: number; table: string | undefined }>();
   const kept: SeatingAssignment[] = [];
 
   for (const item of plan.assignments) {
     if (!guestIds.has(item.guestId)) continue;
     if (!locateSeat(plan, item.seatId)) continue;
-    if (usedSeats.has(item.seatId) || usedGuests.has(item.guestId)) continue;
+    if (usedSeats.has(item.seatId)) continue;
+    const table = parseSeatId(item.seatId)?.objectId;
+    const count = usedGuests.get(item.guestId);
+    if (count && (count.n >= sizeIn(guests, item.guestId) || count.table !== table)) continue;
     usedSeats.add(item.seatId);
-    usedGuests.add(item.guestId);
+    usedGuests.set(item.guestId, { n: (count?.n ?? 0) + 1, table });
     kept.push(item);
   }
 

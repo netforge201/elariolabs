@@ -655,13 +655,59 @@ function generateProposal(
   };
 }
 
+const PART = '#';
+const realId = (id: string) => id.split(PART)[0];
+
+/**
+ * A family (size > 1) becomes several one-seat "parts" bound by a must-sit-together
+ * rule, so the planner seats them on adjacent chairs. Results are mapped back to real ids.
+ */
+function expandParties(guests: SeatingGuest[], plan: SeatingPlanV2) {
+  const vguests: SeatingGuest[] = [];
+  const profiles: SeatingPlanV2['guestProfiles'] = { ...plan.guestProfiles };
+  for (const guest of guests) {
+    const n = Math.max(1, guest.size ?? 1);
+    const ids = [guest.id, ...Array.from({ length: n - 1 }, (_, i) => `${guest.id}${PART}${i + 1}`)];
+    const base = getProfile(plan, guest.id);
+    for (const id of ids) {
+      vguests.push({ id, name: guest.name, size: 1 });
+      if (n > 1) profiles[id] = { ...base, requiredNeighbors: [...base.requiredNeighbors, ...ids.filter(other => other !== id)] };
+    }
+  }
+  const used = new Map<string, number>();
+  const assignments = plan.assignments.map(item => {
+    const k = used.get(item.guestId) ?? 0;
+    used.set(item.guestId, k + 1);
+    return { ...item, guestId: k ? `${item.guestId}${PART}${k}` : item.guestId };
+  });
+  return { vguests, vplan: { ...plan, guestProfiles: profiles, assignments } };
+}
+
 export function generateSeatingProposals(
   guests: SeatingGuest[],
   plan: SeatingPlanV2,
   options: SeatingProposalOptions = {},
 ): SeatingProposal[] {
   const keepExisting = options.keepExisting !== false;
+  const { vguests, vplan } = expandParties(guests, plan);
+  const distinct = (ids: string[]) => [...new Set(ids.map(realId))];
   return ([1, 2, 3] as const)
-    .map(variant => generateProposal(guests, plan, variant, keepExisting))
+    .map(variant => {
+      const p = generateProposal(vguests, vplan, variant, keepExisting);
+      const assignments = p.assignments.map(item => ({ ...item, guestId: realId(item.guestId) }));
+      const unseated = distinct(p.unseated);
+      const seatedIds = new Set(assignments.map(item => item.guestId));
+      const seated = seatedIds.size;
+      return {
+        ...p,
+        assignments,
+        unseated,
+        seated,
+        added: Math.max(0, seated - Math.min(seated, distinct(plan.assignments.map(a => a.guestId)).length)),
+        kept: keepExisting ? Math.min(seated, distinct(plan.assignments.map(a => a.guestId)).length) : 0,
+        score: Math.max(0, Math.min(100, Math.round((100 * seated) / Math.max(1, guests.length)))),
+        issues: p.issues.map(issue => ({ ...issue, guestIds: distinct(issue.guestIds) })),
+      };
+    })
     .sort((a, b) => b.seated - a.seated || b.score - a.score || a.variant - b.variant);
 }

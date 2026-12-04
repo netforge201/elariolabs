@@ -24,8 +24,8 @@ export default async function SeatingPage() {
   const guests = await db.invitationGuest.findMany({
     where: { weddingId: wedding.id },
     orderBy: { createdAt: 'asc' },
-    select: { id: true, name: true, partySize: true, rsvpStatus: true, rsvpGuests: true, companion: true },
-  }).then(list => list.map(g => ({ id: g.id, name: g.name, size: partySizeOf(g) })));
+    select: { id: true, name: true, partySize: true, rsvpEnabled: true, rsvpStatus: true, rsvpGuests: true, companion: true },
+  }).then(list => list.map(g => ({ id: g.id, name: g.name, size: partySizeOf(g), declined: g.rsvpEnabled && g.rsvpStatus === 'no' })));
 
   const theme = wedding.theme && typeof wedding.theme === 'object' && !Array.isArray(wedding.theme)
     ? wedding.theme as Record<string, unknown>

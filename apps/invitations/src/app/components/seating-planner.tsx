@@ -532,7 +532,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
   }
 
   function openAutoSeating(keepExisting = keepExistingSeats) {
-    setAutoProposals(generateSeatingProposals(guests, plan, { keepExisting }));
+    setAutoProposals(generateSeatingProposals(guests.filter(g => !g.declined), plan, { keepExisting }));
     setShowAutoSeating(true);
   }
 
@@ -749,7 +749,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
       if (occupant && occupant.guestId !== guestDrag.guestId) return { text: ac.occupiedBy(guestName(occupant.guestId)), ok: false };
       return { text: ac.dropTable(table.name, (locateSeat(plan, dropTarget.seatId)?.index ?? 0) + 1), ok: true };
     }
-    const result = assignGuestToTable(plan, guestDrag.guestId, table.id);
+    const result = assignGuestToTable(plan, guestDrag.guestId, table.id, guests);
     if (!result.ok) return { text: ac.dropFull(table.name), ok: false };
     return { text: ac.dropTable(table.name, (locateSeat(result.plan, result.seatId)?.index ?? 0) + 1), ok: true };
   }
@@ -846,7 +846,8 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
 
   function unassignSeat() {
     if (!selectedSeat) return;
-    updatePlan({ ...plan, assignments: plan.assignments.filter(item => item.seatId !== selectedSeat) });
+    const occupant = plan.assignments.find(item => item.seatId === selectedSeat)?.guestId;
+    updatePlan({ ...plan, assignments: plan.assignments.filter(item => item.guestId !== occupant) });
   }
 
   function undo() {
@@ -1368,6 +1369,19 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
   }
 
   const assignmentBySeat = new Map(plan.assignments.map(item => [item.seatId, item.guestId]));
+  // A family fills several chairs: the first shows the initial, the rest show "+".
+  const seatPart = new Map<string, number>();
+  {
+    const seen = new Map<string, number>();
+    for (const item of plan.assignments) {
+      const k = seen.get(item.guestId) ?? 0;
+      seen.set(item.guestId, k + 1);
+      seatPart.set(item.seatId, k);
+    }
+  }
+  const tableSeatAssignments = selectedObject && isTable(selectedObject)
+    ? plan.assignments.filter(item => item.seatId.startsWith(`${selectedObject.id}-seat-`))
+    : [];
 
   const selectedTableGuests = selectedObject && isTable(selectedObject)
     ? plan.assignments
@@ -1382,6 +1396,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
         })
         .filter(item => item.guest)
         .sort((a, b) => a.seatNumber - b.seatNumber)
+        .filter((item, i, list) => list.findIndex(other => other.guestId === item.guestId) === i)
     : [];
 
   return (
@@ -1412,7 +1427,16 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
           <button type="button" role="tab" aria-selected={mode === 'list'} className={mode === 'list' ? 'is-on' : ''} onClick={() => switchMode('list')}>{locale === 'ru' ? 'Списком' : locale === 'az' ? 'Siyahı' : 'List'}</button>
           <button type="button" role="tab" aria-selected={mode === 'canvas'} className={mode === 'canvas' ? 'is-on' : ''} onClick={() => switchMode('canvas')}>{locale === 'ru' ? 'Чертёж' : locale === 'az' ? 'Plan' : 'Plan'}</button>
         </div>
-        <span className="sp-modebar-stat">{locale === 'ru' ? 'Без места' : locale === 'az' ? 'Yersiz' : 'Unseated'}: <b>{unassigned.reduce((sum, g) => sum + (g.size ?? 1), 0)}</b></span>
+        {(() => {
+          const out = guests.filter(g => g.declined && assignedIds.has(g.id));
+          return out.length > 0 && (
+            <button type="button" className="sp-declined-btn" onClick={() => {
+              const ids = new Set(out.map(g => g.id));
+              updatePlan({ ...plan, assignments: plan.assignments.filter(item => !ids.has(item.guestId)) });
+            }}>✕ {locale === 'ru' ? `Убрать отказавшихся со столов (${out.length})` : locale === 'az' ? `İmtina edənləri masalardan götür (${out.length})` : `Remove declined guests from tables (${out.length})`}</button>
+          );
+        })()}
+        <span className="sp-modebar-stat">{locale === 'ru' ? 'Без места' : locale === 'az' ? 'Yersiz' : 'Unseated'}: <b>{unassigned.filter(g => !g.declined).reduce((sum, g) => sum + (g.size ?? 1), 0)}</b></span>
         <div className="sp-modebar-actions">
           <button type="button" onClick={undo} disabled={!past.length} title="Ctrl+Z"><UndoIcon className="w-3.5 h-3.5 inline-block" /> {t.undo}</button>
           <button type="button" onClick={redo} disabled={!future.length} title="Ctrl+Shift+Z"><RedoIcon className="w-3.5 h-3.5 inline-block" /> {t.redo}</button>
@@ -1636,7 +1660,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                       <>
                         <text x={cx} y={cy - 7} textAnchor="middle" className="sp-table-name">{object.name}</text>
                         <text x={cx} y={cy + 14} textAnchor="middle" className="sp-table-count">
-                          {(() => { const people = plan.assignments.filter(item => item.seatId.startsWith(`${object.id}-seat-`)).reduce((sum, item) => sum + (guestsById.get(item.guestId)?.size ?? 1), 0); const cap = object.capacity ?? 8;
+                          {(() => { const people = [...new Set(plan.assignments.filter(item => item.seatId.startsWith(`${object.id}-seat-`)).map(item => item.guestId))].reduce((sum, id) => sum + (guestsById.get(id)?.size ?? 1), 0); const cap = object.capacity ?? 8;
                             return <tspan fill={people > cap ? '#c0392b' : people >= cap - 1 ? '#b7791f' : '#3f8f5a'} fontWeight={600}>{people}/{cap}</tspan>; })()}
                         </text>
                       </>
@@ -1746,8 +1770,8 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                     }}
                       onClick={event => { event.stopPropagation(); setSelectedId(table.id); setSelectedSeat(seatId); }}>
                       <circle cx={p.x} cy={p.y} r={active ? 13 : 10}
-                        fill={guest ? '#9c8290' : '#fff'} stroke={active ? '#5d4352' : '#a99aa0'} strokeWidth={active ? 3 : 1.5} />
-                      {guest && <text x={p.x} y={p.y + 3} textAnchor="middle" className="sp-seat-initial">{guest.name.slice(0, 1).toUpperCase()}</text>}
+                        fill={guest ? (guest.declined ? '#d9a39b' : (seatPart.get(seatId) ?? 0) > 0 ? '#c3afba' : '#9c8290') : '#fff'} stroke={active ? '#5d4352' : guest?.declined ? '#c0392b' : '#a99aa0'} strokeWidth={active ? 3 : 1.5} />
+                      {guest && <text x={p.x} y={p.y + 3} textAnchor="middle" className="sp-seat-initial">{(seatPart.get(seatId) ?? 0) > 0 ? '+' : guest.name.slice(0, 1).toUpperCase()}</text>}
                       {guest && <title>{guest.name}</title>}
                     </g>
                   );
@@ -1829,7 +1853,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
               </span>
               <div className="sp-table-guests-heading">
                 <strong>{selectedObject.name}</strong>
-                <span>{selectedTableGuests.length}/{selectedObject.capacity ?? 8}</span>
+                <span>{tableSeatAssignments.length}/{selectedObject.capacity ?? 8}</span>
               </div>
               {selectedTableGuests.length ? (
                 <div className="sp-table-guest-list">
@@ -1842,7 +1866,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                         title={locale === 'ru' ? 'Перейти к месту' : locale === 'az' ? 'Oturacağa keç' : 'Select seat'}
                       >
                         <span className="sp-table-seat-number">{item.seatNumber}</span>
-                        <span>{item.guest!.name}</span>
+                        <span>{item.guest!.name}{(item.guest!.size ?? 1) > 1 ? ` (${item.guest!.size})` : ''}</span>
                       </button>
                       <button
                         type="button"
@@ -1850,9 +1874,9 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                         onClick={() => {
                           updatePlan({
                             ...plan,
-                            assignments: plan.assignments.filter(assignment => assignment.seatId !== item.seatId),
+                            assignments: plan.assignments.filter(assignment => assignment.guestId !== item.guestId),
                           });
-                          if (selectedSeat === item.seatId) setSelectedSeat(null);
+                          setSelectedSeat(null);
                         }}
                         title={locale === 'ru' ? 'Освободить место' : locale === 'az' ? 'Yeri boşalt' : 'Unassign guest'}
                       >×</button>
@@ -1876,8 +1900,8 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                     const target = others.find(o => o.id === targetId);
                     if (!target) return;
                     const free = freeSeats(target);
-                    if (free.length < selectedTableGuests.length) { alert(L.full); return; }
-                    const moving = new Map(selectedTableGuests.map((item, i) => [item.seatId, free[i]]));
+                    if (free.length < tableSeatAssignments.length) { alert(L.full); return; }
+                    const moving = new Map(tableSeatAssignments.map((item, i) => [item.seatId, free[i]]));
                     updatePlan({ ...plan, assignments: plan.assignments.map(a => moving.has(a.seatId) ? { ...a, seatId: moving.get(a.seatId)! } : a) });
                     setSelectedSeat(null);
                   }} style={{ display: 'grid', gap: 6, marginTop: 12 }}>
@@ -1889,7 +1913,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                     <button type="submit" className="sp-primary">{L.go}</button>
                     <button type="button" className="sp-danger-btn" onClick={() => {
                       if (!window.confirm(L.clearQ)) return;
-                      const seats = new Set(selectedTableGuests.map(item => item.seatId));
+                      const seats = new Set(tableSeatAssignments.map(item => item.seatId));
                       updatePlan({ ...plan, assignments: plan.assignments.filter(a => !seats.has(a.seatId)) });
                       setSelectedSeat(null);
                     }}>🗑 {L.clear}</button>
