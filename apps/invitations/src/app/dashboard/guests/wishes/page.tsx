@@ -78,13 +78,12 @@ const CSS = `
 .wish-head h1 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .38em; text-transform: uppercase; color: #8a6f4a; }
 .wish-count { margin: 8px 0 0; font-style: italic; color: #8a6f4a; }
 .wish-empty { text-align: center; font-style: italic; }
-.wish-list { list-style: none; margin: 0 auto; padding: 0; max-width: 135mm; }
-.wish-item { break-inside: avoid; text-align: center; padding: 0 0 6mm; margin: 0 0 6mm; position: relative; }
-.wish-item + .wish-item::before { content: '✦'; position: absolute; top: -9.5mm; left: 0; right: 0; color: #c4a15a; font-size: 10px; }
-.wish-item:not(:last-child) { margin-bottom: 12mm; }
-.wish-text { margin: 0; font-size: 18px; font-style: italic; line-height: 1.5; white-space: pre-line; color: #3b2a22; }
+.wish-list { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 12mm; column-rule: .6px solid #e6d6b8; }
+.wish-item { break-inside: avoid; text-align: center; padding: 0 0 4mm; margin: 0 0 5mm; }
+.wish-item::after { content: '✦'; display: block; margin-top: 4mm; color: #c4a15a; font-size: 9px; }
+.wish-text { margin: 0; font-size: 16px; font-style: italic; line-height: 1.5; white-space: pre-line; color: #3b2a22; }
 .wish-name { margin: 2.5mm 0 0; font-weight: 600; font-size: 15px; letter-spacing: .04em; color: #8c2f39; }
-@media (max-width: 640px) { .wish-page { padding: 18mm 12mm; min-height: 0; } .wish-frame { inset: 4mm; } .wish-couple { font-size: 34px; } }
+@media (max-width: 640px) { .wish-list { columns: 1; } .wish-page { padding: 18mm 12mm; min-height: 0; } .wish-frame { inset: 4mm; } .wish-couple { font-size: 34px; } }
 @media print {
   @page { size: A4; margin: 18mm 20mm; }
   .wish-root { background: #fff; padding: 0; }
