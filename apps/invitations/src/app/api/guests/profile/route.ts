@@ -14,6 +14,7 @@ const schema = z.object({
   gender: z.enum(['male', 'female']).nullable(),
   withFamily: z.boolean(),
   companion: z.enum(['wife', 'spouse']).nullable().default(null),
+  partySize: z.number().int().min(1).max(20).nullable().optional(),
 });
 
 /** Saves how one guest is named and addressed. Nothing else is touched. */
@@ -31,12 +32,13 @@ export async function PATCH(request: NextRequest) {
   if (!wedding) return NextResponse.json({ error: 'Wedding not found' }, { status: 404 });
 
   const { id, name, inviteName, gender, companion } = parsed.data;
+  const partySize = parsed.data.partySize ?? null;
   const withFamily = companion ? false : parsed.data.withFamily;
   const result = await db.invitationGuest.updateMany({
     where: { id, weddingId: wedding.id },
-    data: { name, inviteName: inviteName || null, gender, withFamily, companion },
+    data: { name, inviteName: inviteName || null, gender, withFamily, companion, partySize },
   });
   if (!result.count) return NextResponse.json({ error: 'Guest not found' }, { status: 404 });
 
-  return NextResponse.json({ guest: { id, name, inviteName: inviteName || null, gender, withFamily, companion } });
+  return NextResponse.json({ guest: { id, name, inviteName: inviteName || null, gender, withFamily, companion, partySize } });
 }

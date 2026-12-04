@@ -62,6 +62,8 @@ export type SeatingPlanV2 = {
 export type SeatingGuest = {
   id: string;
   name: string;
+  /** Seats this invitation takes (family, spouse). Defaults to 1. */
+  size?: number;
 };
 
 export function createEmptySeatingPlan(): SeatingPlanV2 {

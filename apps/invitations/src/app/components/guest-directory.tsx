@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRightIcon, CheckIcon, CopyIcon } from './icons';
 import { formatGreeting, formatInviteLine, type GuestGender } from './invitation/model';
 import type { Locale } from './invitation/catalog';
+import { partySizeOf } from '@/lib/party';
 
 export type DirectoryGuest = {
   id: string; name: string; slug: string;
@@ -13,6 +14,7 @@ export type DirectoryGuest = {
   rsvpNote: string | null;
   inviteName: string | null;
   views?: number;
+  partySize?: number | null;
   gender: GuestGender;
   withFamily: boolean;
   companion: 'wife' | 'spouse' | null;
@@ -60,7 +62,7 @@ export type ProfileLabels = {
   edit: string; close: string; nick: string; inviteName: string; inviteNameHint: string;
   gender: string; male: string; female: string; none: string; family: string; preview: string;
   save: string; saving: string; saved: string; error: string; familyBadge: string; inviteAs: string;
-  alone: string; wife: string; spouse: string;
+  alone: string; wife: string; spouse: string; seats: string; seatsHint: string;
 };
 
 /** The name a guest actually sees (the couple's nickname stays private). */
@@ -411,6 +413,7 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
                 <span className="guest-badges">
                   {guest.companion ? <span className="guest-badge">{pl[guest.companion]}</span> : guest.withFamily && <span className="guest-badge">{pl.familyBadge}</span>}
                   {status && <span className={`guest-rsvp-status ${status.cls}`}>{status.text}</span>}
+                  {partySizeOf(guest) > 1 && <span className="guest-badge" title={pl.seats}>🪑 {partySizeOf(guest)}</span>}
                   <span className="guest-badge" title={pl.views}>👁 {guest.views ?? 0} {pl.views}</span>
                 </span>
                 {guest.rsvpEnabled && guest.rsvpNote && <span className="guest-rsvp-note">“{guest.rsvpNote}”</span>}
@@ -454,7 +457,7 @@ export default function GuestDirectory({ guests: initial, labels, rsvpLabels: r,
   );
 }
 
-type ProfilePatch = Pick<DirectoryGuest, 'id' | 'name' | 'inviteName' | 'gender' | 'withFamily' | 'companion'>;
+type ProfilePatch = Pick<DirectoryGuest, 'id' | 'name' | 'inviteName' | 'gender' | 'withFamily' | 'companion' | 'partySize'>;
 
 /** Inline editor for how one guest is named and addressed, with a live preview. */
 function GuestEditor({ guest, labels: l, locale, onSaved }: {
@@ -466,6 +469,7 @@ function GuestEditor({ guest, labels: l, locale, onSaved }: {
   const [invitedWith, setInvitedWith] = useState<'none' | 'family' | 'wife' | 'spouse'>(guest.companion ?? (guest.withFamily ? 'family' : 'none'));
   const withFamily = invitedWith === 'family';
   const companion = invitedWith === 'wife' || invitedWith === 'spouse' ? invitedWith : null;
+  const [seats, setSeats] = useState(guest.partySize ? String(guest.partySize) : '');
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const preview = `${formatGreeting(inviteName.trim() || name.trim() || '…', gender, locale)} — ${formatInviteLine(withFamily, locale, companion)}`;
 
@@ -473,7 +477,7 @@ function GuestEditor({ guest, labels: l, locale, onSaved }: {
     event.preventDefault();
     if (!name.trim()) return;
     setState('saving');
-    const body: ProfilePatch = { id: guest.id, name: name.trim(), inviteName: inviteName.trim() || null, gender, withFamily, companion };
+    const body: ProfilePatch = { id: guest.id, name: name.trim(), inviteName: inviteName.trim() || null, gender, withFamily, companion, partySize: seats ? Math.max(1, Math.min(20, Number(seats) || 1)) : null };
     try {
       const response = await fetch('/api/guests/profile', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -517,6 +521,13 @@ function GuestEditor({ guest, labels: l, locale, onSaved }: {
           ))}
         </div>
       </div>
+      <label className="guest-editor-field">
+        <span>{l.seats}</span>
+        <input type="number" min={1} max={20} value={seats} style={{ maxWidth: 110 }}
+          placeholder={String(partySizeOf({ ...guest, partySize: null, companion }))}
+          onChange={e => { setSeats(e.target.value); setState('idle'); }} />
+        <small>{l.seatsHint}</small>
+      </label>
       <p className="guest-editor-preview"><span>{l.preview}:</span> {preview}</p>
       <div className="guest-editor-actions">
         <button type="submit" className="guest-action guest-action--primary" disabled={state === 'saving' || !name.trim()}>

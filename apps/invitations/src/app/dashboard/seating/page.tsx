@@ -1,3 +1,4 @@
+import { partySizeOf } from '@/lib/party';
 import { redirect } from 'next/navigation';
 import { currentInvitationAccount } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -23,8 +24,8 @@ export default async function SeatingPage() {
   const guests = await db.invitationGuest.findMany({
     where: { weddingId: wedding.id },
     orderBy: { createdAt: 'asc' },
-    select: { id: true, name: true },
-  });
+    select: { id: true, name: true, partySize: true, rsvpStatus: true, rsvpGuests: true, companion: true },
+  }).then(list => list.map(g => ({ id: g.id, name: g.name, size: partySizeOf(g) })));
 
   const theme = wedding.theme && typeof wedding.theme === 'object' && !Array.isArray(wedding.theme)
     ? wedding.theme as Record<string, unknown>

@@ -492,6 +492,8 @@ model InvitationGuest {
   /// Times the personal link was opened by a person (link-preview bots excluded). Migration 015.
   viewCount   Int             @default(0) @map("view_count")
   lastViewedAt DateTime?      @map("last_viewed_at")
+  /// Seats this invitation takes at a table (migration 016). Null → derived from companion/RSVP.
+  partySize   Int?            @map("party_size")
   createdAt DateTime          @default(now()) @map("created_at")
   updatedAt DateTime          @updatedAt @map("updated_at")
   wedding   InvitationWedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)

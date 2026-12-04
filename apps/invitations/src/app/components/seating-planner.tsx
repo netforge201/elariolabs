@@ -39,6 +39,7 @@ import {
   MinusIcon,
   CheckIcon,
 } from './icons';
+import SeatingListMode from './seating-list-mode';
 
 type Locale = 'az' | 'ru' | 'en';
 type Props = {
@@ -689,6 +690,31 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const [mode, setMode] = useState<'list' | 'canvas'>('canvas');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('sp-mode');
+      if (window.innerWidth < 768) setMode('list');
+      else if (saved === 'list' || saved === 'canvas') setMode(saved);
+    } catch { /* storage unavailable */ }
+  }, []);
+  function switchMode(next: 'list' | 'canvas') {
+    setMode(next);
+    try { localStorage.setItem('sp-mode', next); } catch { /* ignore */ }
+  }
+  const historyKeys = useRef({ undo: () => {}, redo: () => {} });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
+      const el = event.target as HTMLElement | null;
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
+      event.preventDefault();
+      if (event.shiftKey) historyKeys.current.redo(); else historyKeys.current.undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const guestDragging = guestDrag !== null;
   useEffect(() => {
     if (!guestDragging) return;
@@ -831,6 +857,8 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
     setPlan(previous);
     setSaved(false);
   }
+
+  historyKeys.current = { undo: () => undo(), redo: () => redo() };
 
   function redo() {
     const next = future[0];
@@ -1379,6 +1407,21 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
         </div>
       </header>
 
+      <div className="sp-modebar">
+        <div className="sp-mode-toggle" role="tablist">
+          <button type="button" role="tab" aria-selected={mode === 'list'} className={mode === 'list' ? 'is-on' : ''} onClick={() => switchMode('list')}>{locale === 'ru' ? 'Списком' : locale === 'az' ? 'Siyahı' : 'List'}</button>
+          <button type="button" role="tab" aria-selected={mode === 'canvas'} className={mode === 'canvas' ? 'is-on' : ''} onClick={() => switchMode('canvas')}>{locale === 'ru' ? 'Чертёж' : locale === 'az' ? 'Plan' : 'Plan'}</button>
+        </div>
+        <span className="sp-modebar-stat">{locale === 'ru' ? 'Без места' : locale === 'az' ? 'Yersiz' : 'Unseated'}: <b>{unassigned.reduce((sum, g) => sum + (g.size ?? 1), 0)}</b></span>
+        <div className="sp-modebar-actions">
+          <button type="button" onClick={undo} disabled={!past.length} title="Ctrl+Z"><UndoIcon className="w-3.5 h-3.5 inline-block" /> {t.undo}</button>
+          <button type="button" onClick={redo} disabled={!future.length} title="Ctrl+Shift+Z"><RedoIcon className="w-3.5 h-3.5 inline-block" /> {t.redo}</button>
+          {mode === 'list' && <button type="button" className="sp-primary" onClick={() => openAutoSeating()}><SparklesIcon className="w-3.5 h-3.5 inline-block" /> {locale === 'ru' ? 'Умная рассадка' : locale === 'az' ? 'Ağıllı yerləşdirmə' : 'Smart seating'}</button>}
+        </div>
+      </div>
+      {mode === 'list' ? (
+        <SeatingListMode plan={plan} guests={guests} locale={locale} onChange={updatePlan} onNotice={text => showNotice('error', text)} />
+      ) : (
       <div className="sp-workspace">
         <aside className="sp-tools">
           <span className="sp-panel-label">{ui.objects}</span>
@@ -1593,7 +1636,8 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
                       <>
                         <text x={cx} y={cy - 7} textAnchor="middle" className="sp-table-name">{object.name}</text>
                         <text x={cx} y={cy + 14} textAnchor="middle" className="sp-table-count">
-                          {plan.assignments.filter(item => item.seatId.startsWith(`${object.id}-seat-`)).length}/{object.capacity ?? 8}
+                          {(() => { const people = plan.assignments.filter(item => item.seatId.startsWith(`${object.id}-seat-`)).reduce((sum, item) => sum + (guestsById.get(item.guestId)?.size ?? 1), 0); const cap = object.capacity ?? 8;
+                            return <tspan fill={people > cap ? '#c0392b' : people >= cap - 1 ? '#b7791f' : '#3f8f5a'} fontWeight={600}>{people}/{cap}</tspan>; })()}
                         </text>
                       </>
                     )}
@@ -2158,6 +2202,7 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
           </section>
         </aside>
       </div>
+      )}
 
       {showAutoSeating && (
         <div className="sp-auto-overlay" onMouseDown={event => {
