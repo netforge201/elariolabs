@@ -1739,48 +1739,6 @@ export default function SeatingPlanner({ locale, couple, guests, initialPlan }: 
             </g>
           </svg>
 
-          <div className="sp-minimap">
-            <div className="sp-minimap-title">{ui.overview}</div>
-            <svg
-              viewBox={`0 0 ${plan.venue.width} ${plan.venue.height}`}
-              preserveAspectRatio="xMidYMid meet"
-            >
-              <rect x="0" y="0" width={plan.venue.width} height={plan.venue.height} fill="#fbfaf8" />
-              {plan.venue.background && (
-                <image
-                  href={plan.venue.background}
-                  x="0"
-                  y="0"
-                  width={plan.venue.width}
-                  height={plan.venue.height}
-                  preserveAspectRatio="none"
-                  opacity="0.72"
-                />
-              )}
-              {plan.objects.map(object => (
-                <rect
-                  key={object.id}
-                  x={object.x}
-                  y={object.y}
-                  width={object.width}
-                  height={object.height}
-                  rx={isTable(object) ? 8 : 2}
-                  fill={selectedIds.includes(object.id) ? "#9c8290" : "#c9c0ba"}
-                  opacity=".85"
-                />
-              ))}
-              <rect
-                x={-pan.x / zoom}
-                y={-pan.y / zoom}
-                width={1200 / zoom}
-                height={800 / zoom}
-                fill="none"
-                stroke="#2f5a46"
-                strokeWidth="8"
-              />
-            </svg>
-          </div>
-
           <div className="sp-canvas-footer">
             <span>{ui.tables(tableCount)}</span>
             <span>{occupied} / {totalSeats} {t.guests.toLowerCase()}</span>
